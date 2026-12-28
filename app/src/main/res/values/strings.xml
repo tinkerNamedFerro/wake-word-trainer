@@ -4,5 +4,5 @@
     <!-- how OpenAppActivity appears in a wake word app's list -->
     <string name="open_app_label">Duet / app chosen in Wake Word Trainer</string>
     <!-- shown in the notification after an update; change it with every version -->
-    <string name="whats_new">Switch between computer and marco at the top of the Record tab. Each word keeps its own recordings.</string>
+    <string name="whats_new">Words are found properly when part of a recording is noisier. Your older recordings are checked again.</string>
 </resources>

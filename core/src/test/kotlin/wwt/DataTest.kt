@@ -149,6 +149,23 @@ class DataTest {
         assertTrue("$words", words.all { it.endMs - it.startMs <= Segmenter.WORD_MAX_MS })
     }
 
+    @Test
+    fun wordsStayApartWhenPartOfTheRecordingIsNoisier() {
+        val starts = List(12) { 1000 + it * 2500 }
+        val audio = bursts(32_000, starts, level = 5000, noise = 1)
+        val rng = Random(3)
+        for (block in 0 until 320) {
+            val hiss = (if (block < 160) 150 else 15) + rng.nextInt(100)
+            for (i in block * 1600 until (block + 1) * 1600) audio[i] = (audio[i] + rng.nextInt(-hiss, hiss + 1)).toShort()
+        }
+        val words = Segmenter.words(audio)
+        assertEquals("$words", starts.size, words.size)
+        words.zip(starts).forEach { (w, at) ->
+            assertEquals(at.toDouble(), w.startMs.toDouble(), 150.0)
+            assertEquals(at + 600.0, w.endMs.toDouble(), 150.0)
+        }
+    }
+
     /** A tone for each `from to to` (ms) over a quiet floor. */
     private fun pieces(vararg at: Pair<Int, Int>): ShortArray {
         val out = bursts(4000, emptyList(), noise = 20)

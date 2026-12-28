@@ -47,7 +47,7 @@ object Segmenter {
      */
     fun words(samples: ShortArray): List<Segment> {
         // follow a word further into the quiet than for counting speech
-        val found = segments(samples, minMs = 60, maxMs = WORD_MAX_MS, keepShare = 0.1f, keepDb = 4f)
+        val found = segments(samples, minMs = 60, maxMs = WORD_MAX_MS, keepShare = 0.1f, keepDb = 4f, localNoise = true)
         return join(found).filter { it.endMs - it.startMs >= WORD_MIN_MS }
     }
 
@@ -78,6 +78,7 @@ object Segmenter {
         maxMs: Int = Int.MAX_VALUE,
         keepShare: Float = 0.2f,
         keepDb: Float = 5f,
+        localNoise: Boolean = false,
     ): List<Segment> {
         val db = levels(samples)
         if (db.isEmpty()) return emptyList()
@@ -87,20 +88,21 @@ object Segmenter {
         if (peak - floor < 8f) return emptyList() // nothing stands out
 
         // loud enough to start a segment, and the quieter level that keeps it going
-        val open = max(floor + 9f, floor + (peak - floor) * 0.35f)
-        val keep = max(floor + keepDb, floor + (peak - floor) * keepShare)
+        val open = FloatArray(db.size) { max(floor + 9f, floor + (peak - floor) * 0.35f) }
+        val keep = FloatArray(db.size) { max(floor + keepDb, floor + (peak - floor) * keepShare) }
+        if (localNoise) raiseToLocalNoise(db, open, keep)
 
         val runs = ArrayList<IntRange>()
         var i = 0
         while (i < db.size) {
-            if (db[i] < open) {
+            if (db[i] < open[i]) {
                 i++
                 continue
             }
             var from = i
-            while (from > 0 && db[from - 1] >= keep) from--
+            while (from > 0 && db[from - 1] >= keep[from - 1]) from--
             var to = i
-            while (to + 1 < db.size && db[to + 1] >= keep) to++
+            while (to + 1 < db.size && db[to + 1] >= keep[to + 1]) to++
             val last = runs.lastOrNull()
             if (last != null && from - last.last - 1 <= maxGapMs / FRAME_MS) {
                 runs[runs.size - 1] = last.first..to
@@ -135,6 +137,25 @@ object Segmenter {
         return parts
             .filter { (it.last - it.first + 1) * FRAME_MS >= minMs }
             .map { Segment(it.first * FRAME_MS, (it.last + 1) * FRAME_MS) }
+    }
+
+    /**
+     * A recording can be noisier in one part than in another. Judged by its quietest part,
+     * all the noise in the rest would count as speech and run the words together.
+     */
+    private fun raiseToLocalNoise(db: FloatArray, open: FloatArray, keep: FloatArray) {
+        val step = 50 // 0.5 s
+        val reach = 500 // 5 s either way
+        for (from in db.indices step step) {
+            val near = db.copyOfRange(max(0, from - reach), minOf(db.size, from + step + reach)).also { it.sort() }
+            // with pauses between the words, a quarter of the time is surely noise
+            val noise = near[near.size / 4]
+            val loud = near[near.size * 98 / 100]
+            for (i in from until minOf(db.size, from + step)) {
+                open[i] = max(open[i], noise + max(10f, (loud - noise) * 0.45f))
+                keep[i] = max(keep[i], noise + max(6f, (loud - noise) * 0.25f))
+            }
+        }
     }
 
     /** Peak level in dBFS. */
