@@ -121,6 +121,7 @@ fun RecordScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 state.saved?.let { Saved(it, word) }
+                WordSwitch(word)
                 Section {
                     Choice(Style.entries, style, { it.title }) { style = it }
                     if (style.kinds.size > 1) {
@@ -161,6 +162,17 @@ fun RecordScreen() {
                 onClick = { withMic { RecordService.start(context, request()) } },
             ) { Text("Record", style = MaterialTheme.typography.titleLarge) }
         }
+    }
+}
+
+/** Which word is being recorded. Each keeps its own recordings and models. */
+@Composable
+private fun WordSwitch(word: String) {
+    val app = App.of(LocalContext.current)
+    val words = remember { app.words() }
+    Section("Wake word") {
+        Choice((words + word).distinct(), word, { it }) { app.settings.setWakeWord(it) }
+        Text("Add another on the Setup tab.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

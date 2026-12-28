@@ -4,5 +4,5 @@
     <!-- how OpenAppActivity appears in a wake word app's list -->
     <string name="open_app_label">Duet / app chosen in Wake Word Trainer</string>
     <!-- shown in the notification after an update; change it with every version -->
-    <string name="whats_new">The wake word can now open Claude Duet or any app: in LibreWakeWord pick “Duet / app chosen in Wake Word Trainer”. Choose the app on the Setup tab.</string>
+    <string name="whats_new">Switch between computer and marco at the top of the Record tab. Each word keeps its own recordings.</string>
 </resources>

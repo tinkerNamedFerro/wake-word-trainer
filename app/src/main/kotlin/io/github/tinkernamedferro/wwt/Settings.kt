@@ -27,9 +27,13 @@ class Settings(context: Context) {
     fun setWakeWord(value: String) {
         val clean = value.trim().take(30)
         if (slug(clean).isEmpty()) return
-        prefs.edit().putString("wakeWord", clean).apply()
+        prefs.edit().putString("wakeWord", clean)
+            .putStringSet("usedWords", usedWords().toSet() + clean + word.value).apply()
         word.value = clean
     }
+
+    /** As they were typed, which their folder names are not. */
+    fun usedWords(): List<String> = prefs.getStringSet("usedWords", emptySet()).orEmpty().sorted()
 
     var source: Source
         get() = Source.entries.firstOrNull { it.name == prefs.getString("source", null) } ?: Source.VOICE_RECOGNITION
