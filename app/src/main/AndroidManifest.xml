@@ -15,6 +15,11 @@
 
     <!-- the setup screen checks whether these are installed -->
     <queries>
+        <!-- to list the apps a detection can open -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="org.librewakeword" />
         <intent>
             <action android:name="org.librewakeword.action.LOAD_MODEL" />
@@ -36,6 +41,19 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- offered to wake word apps as something to open -->
+        <activity
+            android:name=".OpenAppActivity"
+            android:label="@string/open_app_label"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <service
