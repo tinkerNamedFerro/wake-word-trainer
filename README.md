@@ -23,7 +23,8 @@ DSP is done by a separate app and is not yet verified on real Pixel 11 hardware.
 
 Android 13 or newer on a Google Pixel, with [Shizuku](https://shizuku.rikka.app/) and
 [LibreWakeWord](https://github.com/w1b/LibreWakeWord). In LibreWakeWord's settings choose
-*Add microWakeWord model*, pick the exported `.tflite` and `.json` together, then arm it.
+*Add microWakeWord model*, pick both exported files (press and hold the first, tap the second),
+then arm it.
 Nothing is flashed; a reboot returns the phone to stock. LibreWakeWord's author ran custom
 models on a Pixel 8a; other devices are unverified.
 
