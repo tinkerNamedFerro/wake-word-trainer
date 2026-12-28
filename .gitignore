@@ -5,11 +5,36 @@ local.properties
 *.iml
 .idea/
 __pycache__/
-# recordings and trained models are personal data: never commit them
+
+# Recordings, datasets, exports and trained models are personal data: never commit them
 /data/
 /dataset*/
+wake-word-data/
 *.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.ulaw
 *.zip
-!gradle/wrapper/gradle-wrapper.jar
-# test fixtures
+*.tflite
+*.wwm
+*.sound_model
+# ...except the random-weight template the trainer fills in
+!app/src/main/assets/template.tflite
+
+# Builds and signing keys
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+
+# fetched by tools/fetch_backgrounds.py
+app/src/main/assets/background/
+
+# test fixtures (synthetic audio)
 !core/src/test/resources/**

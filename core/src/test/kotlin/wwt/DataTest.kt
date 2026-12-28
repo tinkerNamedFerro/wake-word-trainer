@@ -102,6 +102,35 @@ class DataTest {
     }
 
     @Test
+    fun importsTheDspLoadersTriggerClips() {
+        val wav = tmp.newFile("c.wav").also { Wav.write(it, bursts(3000, listOf(2000))) }.readBytes()
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            for (id in listOf("a", "b", "c")) {
+                zip.putNextEntry(ZipEntry("clips/$id.wav"))
+                zip.write(wav)
+            }
+            zip.putNextEntry(ZipEntry("clips.jsonl"))
+            zip.write(
+                """
+                {"id":"a","file":"clips/a.wav","time":5,"outcome":"rejected","label":"wake","repeated_after_reject":true}
+                {"id":"b","file":"clips/b.wav","time":6,"outcome":"accepted","label":"not_wake","phrase":"computer"}
+                {"id":"c","file":"clips/c.wav","time":7,"outcome":"accepted","label":null,"cutoff":0.9}
+                """.trimIndent().toByteArray(),
+            )
+        }
+        val set = Dataset(tmp.newFolder("dsp"))
+        // audio entries are named audio/ in our export and clips/ in the loader's
+        assertEquals(3, set.import(ByteArrayInputStream(bytes.toByteArray())))
+        val by = set.all().associateBy { it.id }
+        assertEquals(Kind.WAKE, by.getValue("a").kind)
+        assertTrue(by.getValue("a").repeated && by.getValue("a").reviewed)
+        assertEquals(1, by.getValue("a").segments.size)
+        assertEquals(Kind.SPEECH, by.getValue("b").kind)
+        assertFalse(by.getValue("c").reviewed)
+    }
+
+    @Test
     fun importNeverWritesOutsideTheDataset() {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->

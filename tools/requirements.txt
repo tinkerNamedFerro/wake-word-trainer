@@ -1,0 +1,5 @@
+tensorflow-cpu>=2.20
+numpy>=2
+pymicro-features>=2
+# build_template.py also needs microWakeWord (no dependencies):
+#   pip install --no-deps git+https://github.com/OHF-Voice/micro-wake-word@4665173cd35f1cff9a61e06fc427f124766c488e

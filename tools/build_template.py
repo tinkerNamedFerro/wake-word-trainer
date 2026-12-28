@@ -4,8 +4,8 @@
 The graph comes from microWakeWord's own MixedNet code and converter, so it has
 exactly the ops the DSP loader accepts. The weights in the template are random;
 patchmap.json says where each weight and quantisation value lives in the file.
-Run once on the PC; the output is committed under app/src/main/assets and in
-core's test resources.
+Run once on the PC; the output is committed under app/src/main/assets, where
+core's tests read it too.
 
     python tools/build_template.py --out app/src/main/assets --seed 1
 

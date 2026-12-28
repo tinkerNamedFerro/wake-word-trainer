@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tinkernamedferro.wwt.App
+import io.github.tinkernamedferro.wwt.BuildConfig
 import io.github.tinkernamedferro.wwt.audio.Player
 import io.github.tinkernamedferro.wwt.record.Phase
 import io.github.tinkernamedferro.wwt.record.RecordRequest
@@ -40,13 +42,16 @@ import io.github.tinkernamedferro.wwt.record.RecordService
 import io.github.tinkernamedferro.wwt.record.RecorderState
 import wwt.data.Distance
 import wwt.data.Kind
+import wwt.data.LineAdvance
 import wwt.data.Mode
 import wwt.data.Recording
+import wwt.data.Script
 
-private enum class Style(val title: String) {
-    SPAM("Timed, repeat"),
-    SNIPPET("One at a time"),
-    NEGATIVE("Not the word"),
+private enum class Style(val title: String, val kinds: List<Kind>) {
+    SPAM("Repeat the word", listOf(Kind.WAKE, Kind.NORMAL)),
+    SNIPPET("One at a time", listOf(Kind.WAKE, Kind.NORMAL)),
+    READ("Read aloud", listOf(Kind.SENTENCE, Kind.SPEECH)),
+    NOISE("Background", listOf(Kind.BACKGROUND)),
 }
 
 /** Mic permission plus notifications (for the stop button), asked on first use. */
@@ -73,15 +78,6 @@ fun rememberWithMic(): (() -> Unit) -> Unit {
 fun hasMic(context: Context) =
     context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-private fun sentences(word: String) = listOf(
-    "I need to restart my $word before the meeting.",
-    "She left her $word on the kitchen table.",
-    "My old $word takes forever to start up.",
-    "Is the $word in the study still switched on?",
-    "He fixes a $word or two on the weekend.",
-    "We could ask the $word club about it tomorrow.",
-)
-
 @Composable
 fun RecordScreen() {
     val context = LocalContext.current
@@ -91,23 +87,22 @@ fun RecordScreen() {
     val withMic = rememberWithMic()
 
     var style by rememberSaveable { mutableStateOf(Style.SPAM) }
-    var kind by rememberSaveable { mutableStateOf(Kind.WAKE) }
-    var negative by rememberSaveable { mutableStateOf(Kind.SPEECH) }
+    var picked by rememberSaveable { mutableStateOf(Kind.WAKE) }
     var distance by rememberSaveable { mutableStateOf(Distance.ARM) }
     var minutes by rememberSaveable { mutableIntStateOf(2) }
     var delay by rememberSaveable { mutableIntStateOf(3) }
     var autoStop by rememberSaveable { mutableStateOf(true) }
-    var sentence by rememberSaveable { mutableIntStateOf(0) }
+    var line by rememberSaveable { mutableIntStateOf(0) }
     val idle = state.phase == Phase.IDLE
-    val chosen = if (style == Style.NEGATIVE) negative else kind
+    val chosen = if (picked in style.kinds) picked else style.kinds.first()
 
     fun request() = RecordRequest(
         kind = chosen,
         distance = distance,
         mode = when {
             style == Style.SNIPPET -> Mode.SNIPPET
-            chosen.utterances -> Mode.SPAM
-            else -> Mode.LONG
+            chosen == Kind.SPEECH || chosen == Kind.BACKGROUND -> Mode.LONG
+            else -> Mode.SPAM
         },
         seconds = if (style == Style.SNIPPET) 0 else minutes * 60,
         delaySeconds = if (style == Style.SNIPPET) 0 else delay,
@@ -120,13 +115,16 @@ fun RecordScreen() {
             verticalArrangement = Arrangement.spacedBy(Spacing),
         ) {
             if (idle) {
+                Text(
+                    "v${BuildConfig.VERSION_NAME} · built ${BuildConfig.BUILT_AT}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 state.saved?.let { Saved(it, word) }
                 Section {
                     Choice(Style.entries, style, { it.title }) { style = it }
-                    if (style == Style.NEGATIVE) {
-                        Choice(listOf(Kind.SPEECH, Kind.BACKGROUND), negative, { it.title(word) }) { negative = it }
-                    } else {
-                        Choice(listOf(Kind.WAKE, Kind.NORMAL, Kind.SENTENCE), kind, { it.title(word) }) { kind = it }
+                    if (style.kinds.size > 1) {
+                        Choice(style.kinds, chosen, { it.title(word) }) { picked = it }
                     }
                     Text("Distance", style = MaterialTheme.typography.labelLarge)
                     Choice(Distance.entries, distance, { it.title }) { distance = it }
@@ -149,13 +147,10 @@ fun RecordScreen() {
                 Live(state)
             }
 
-            Section("What to do") {
-                Text(instructions(style, chosen, word))
-                if (chosen == Kind.SENTENCE) {
-                    val list = sentences(word)
-                    Text("“${list[sentence % list.size]}”", style = MaterialTheme.typography.headlineSmall)
-                    OutlinedButton(onClick = { sentence++ }) { Text("Another sentence") }
-                }
+            if (style == Style.READ) {
+                Teleprompter(chosen, word, state, line) { line = it }
+            } else {
+                Section("What to do") { Text(instructions(style, chosen, word)) }
             }
 
             state.error?.let { Text("Could not record: $it", color = MaterialTheme.colorScheme.error) }
@@ -166,6 +161,36 @@ fun RecordScreen() {
                 onClick = { withMic { RecordService.start(context, request()) } },
             ) { Text("Record", style = MaterialTheme.typography.titleLarge) }
         }
+    }
+}
+
+/** One line at a time, in big letters; it moves on by itself after each pause. */
+@Composable
+private fun Teleprompter(kind: Kind, word: String, state: RecorderState, line: Int, onLine: (Int) -> Unit) {
+    val lines = remember(kind, word) {
+        if (kind == Kind.SENTENCE) Script.sentences(word) else Script.reading(word)
+    }
+    val recording = state.phase == Phase.RECORDING
+    val advance = remember(recording, lines) { LineAdvance() }
+    LaunchedEffect(state.elapsedMs, recording) {
+        if (recording && advance.push(state.levelDb)) onLine(line + 1)
+    }
+    Section("Read this out") {
+        Text(lines[line.mod(lines.size)], style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Then: " + lines[(line + 1).mod(lines.size)],
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { onLine(line - 1) }) { Text("Back") }
+            Button(onClick = { onLine(line + 1) }) { Text("Next") }
+            Text("${line.mod(lines.size) + 1} of ${lines.size}")
+        }
+        Text(
+            "Tap Record and read in your everyday voice. The next line appears when you pause.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -184,7 +209,7 @@ private fun Saved(saved: Recording, word: String) {
             },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { Player.play(app.dataset(word).audio(saved)) }) { Text("Play") }
+            OutlinedButton(onClick = { Player.play(app.dataset(word).audio(saved), saved.kind.title(word)) }) { Text("Play") }
             OutlinedButton(onClick = {
                 app.dataset(word).delete(saved.id)
                 removed = true
@@ -194,9 +219,7 @@ private fun Saved(saved: Recording, word: String) {
 }
 
 private fun instructions(style: Style, kind: Kind, word: String): String = when {
-    kind == Kind.SPEECH -> "Talk normally, read something, have a conversation. Never say “$word”."
     kind == Kind.BACKGROUND -> "Leave the room as it usually sounds: TV, music, cooking, typing. Don't say “$word”."
-    kind == Kind.SENTENCE -> "Read the sentence in your everyday voice, straight through, without pausing around the word."
     style == Style.SPAM && kind == Kind.WAKE ->
         "Say “$word” the way you would command it, again and again. Leave about a second of quiet between each one."
     style == Style.SPAM -> "Say “$word” casually, as in conversation, with about a second of quiet between each one."

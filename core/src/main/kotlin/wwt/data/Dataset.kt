@@ -8,6 +8,9 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import wwt.audio.SAMPLE_RATE
+import wwt.audio.Segmenter
+import wwt.audio.Wav
 
 /** What was said. */
 @Serializable
@@ -88,6 +91,15 @@ data class Recording(
 }
 
 @Serializable
+private data class DspClip(
+    val id: String,
+    val time: Long = 0,
+    val outcome: String = "",
+    val label: String? = null,
+    @kotlinx.serialization.SerialName("repeated_after_reject") val repeatedAfterReject: Boolean = false,
+)
+
+@Serializable
 private data class Manifest(val version: Int = 1, val recordings: List<Recording> = emptyList())
 
 /**
@@ -152,10 +164,15 @@ class Dataset(val dir: File) {
         }
     }
 
-    /** Merges an exported zip into this dataset; returns the number of recordings added. */
+    /**
+     * Merges a zip into this dataset and returns the number of recordings added.
+     * Takes this app's own export, or a DSP loader's trigger clips
+     * (`clips/<id>.wav` with `clips.jsonl`).
+     */
     @Synchronized
     fun import(input: InputStream): Int {
         var incoming = emptyList<Recording>()
+        var clips = ""
         val have = all().map { it.id }.toSet()
         val staged = File(dir, "import.tmp").apply { deleteRecursively(); mkdirs() }
         try {
@@ -164,6 +181,8 @@ class Dataset(val dir: File) {
                     val e = zip.nextEntry ?: break
                     if (e.name == "manifest.json") {
                         incoming = JSON.decodeFromString<Manifest>(zip.readBytes().decodeToString()).recordings
+                    } else if (e.name == "clips.jsonl") {
+                        clips = zip.readBytes().decodeToString()
                     } else {
                         // only ever write plain audio/<id>.wav names, never a path from the zip
                         val id = AUDIO_ENTRY.matchEntire(e.name)?.groupValues?.get(1) ?: continue
@@ -171,7 +190,9 @@ class Dataset(val dir: File) {
                     }
                 }
             }
-            val fresh = incoming.filter { it.id !in have && SAFE_ID.matches(it.id) && File(staged, "${it.id}.wav").exists() }
+            val fromClips = clips.lineSequence().filter { it.isNotBlank() }.map { dspClip(it, staged) }.filterNotNull()
+            val fresh = (incoming + fromClips)
+                .filter { it.id !in have && SAFE_ID.matches(it.id) && File(staged, "${it.id}.wav").exists() }
             File(dir, "audio").mkdirs()
             for (r in fresh) {
                 check(File(staged, "${r.id}.wav").renameTo(audio(r))) { "could not store ${r.id}" }
@@ -183,9 +204,32 @@ class Dataset(val dir: File) {
         }
     }
 
+    /** One line of a DSP loader's `clips.jsonl`. */
+    private fun dspClip(line: String, staged: File): Recording? {
+        val clip = JSON.decodeFromString<DspClip>(line)
+        val wav = File(staged, "${clip.id}.wav")
+        if (!SAFE_ID.matches(clip.id) || !wav.exists()) return null
+        val audio = Wav.read(wav)
+        // the trigger is at the end of the clip, so the word is the last thing said
+        val spoken = Segmenter.segments(audio).lastOrNull()
+        val wake = clip.label == "wake"
+        return Recording(
+            id = clip.id,
+            kind = if (clip.label == "not_wake") Kind.SPEECH else Kind.WAKE,
+            mode = Mode.TRIGGER,
+            source = "DSP",
+            durationMs = audio.size / (SAMPLE_RATE / 1000),
+            createdAt = clip.time,
+            segments = if (wake && spoken != null) listOf(spoken) else emptyList(),
+            trigger = if (clip.outcome == "accepted") Trigger.DETECTED else Trigger.NEAR_MISS,
+            reviewed = clip.label != null,
+            repeated = clip.repeatedAfterReject,
+        )
+    }
+
     private companion object {
         val JSON = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
         val SAFE_ID = Regex("[A-Za-z0-9_-]+")
-        val AUDIO_ENTRY = Regex("audio/([A-Za-z0-9_-]+)\\.wav")
+        val AUDIO_ENTRY = Regex("(?:audio|clips)/([A-Za-z0-9_-]+)\\.wav")
     }
 }

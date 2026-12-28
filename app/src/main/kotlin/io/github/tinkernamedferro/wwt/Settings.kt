@@ -11,6 +11,12 @@ enum class Source(val id: Int, val title: String, val hint: String) {
     DEFAULT(MediaRecorder.AudioSource.MIC, "Default mic", "Normal app audio, may be processed"),
 }
 
+/**
+ * Flashing from inside this app is on hold: models are exported and loaded with
+ * the DSP loader's own app. Set true to bring back the Flash tab and its guide.
+ */
+const val FLASH_IN_APP = false
+
 /** User choices, including the parts that differ between phones. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -38,6 +44,16 @@ class Settings(context: Context) {
     var loaderPackage: String
         get() = prefs.getString("loaderPackage", "org.librewakeword") ?: "org.librewakeword"
         set(v) = prefs.edit().putString("loaderPackage", v.trim()).apply()
+
+    var useBackgroundPack: Boolean
+        get() = prefs.getBoolean("backgroundPack", true)
+        set(v) = prefs.edit().putBoolean("backgroundPack", v).apply()
+
+    /** Folder name of the model last handed to the DSP loader, for this word. */
+    fun loadedModel(word: String): String? = prefs.getString("loaded:${slug(word)}", null)
+
+    fun setLoadedModel(word: String, name: String?) =
+        prefs.edit().putString("loaded:${slug(word)}", name).apply()
 
     companion object {
         const val DEFAULT_WORD = "computer"
