@@ -61,10 +61,13 @@ def fetch(url: str, to: Path) -> None:
 
 
 def encode(args: list, out: Path) -> None:
+    # written aside first, so an interrupted run never leaves a short file behind
+    part = out.with_suffix(".part")
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", *args, "-ac", "1", "-ar", "16000", "-f", "mulaw", str(out)],
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", *args, "-ac", "1", "-ar", "16000", "-f", "mulaw", str(part)],
         check=True,
     )
+    part.rename(out)
 
 
 def main():
@@ -87,17 +90,21 @@ def main():
             wav.parent.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(archive) as z:
                 member = next(m for m in z.namelist() if m.endswith("ch01.wav"))
-                with z.open(member) as src, open(wav, "wb") as dst:
+                part = wav.with_suffix(".part")
+                with z.open(member) as src, open(part, "wb") as dst:
                     shutil.copyfileobj(src, dst)
+                part.rename(wav)
         encode(["-ss", "30", "-t", str(NOISE_SECONDS), "-i", str(wav)], args.out / f"noise_{name.lower()}.ulaw")
 
     archive = downloads / "dev-clean.tar.gz"
     fetch(LIBRI_URL, archive)
     libri = audio / "librispeech"
-    if not (libri / "LibriSpeech").exists():
+    unpacked = libri / ".complete"
+    if not unpacked.exists():
         libri.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive) as t:
             t.extractall(libri, filter="data")
+        unpacked.touch()
     speakers = sorted((libri / "LibriSpeech" / "dev-clean").iterdir())[:SPEAKERS]
     for i, speaker in enumerate(speakers):
         files = sorted(speaker.rglob("*.flac"))
