@@ -11,6 +11,12 @@ enum class Source(val id: Int, val title: String, val hint: String) {
     DEFAULT(MediaRecorder.AudioSource.MIC, "Default mic", "Normal app audio, may be processed"),
 }
 
+/**
+ * Flashing from inside this app is on hold: models are exported and loaded with
+ * the DSP loader's own app. Set true to bring back the Flash tab and its guide.
+ */
+const val FLASH_IN_APP = false
+
 /** User choices, including the parts that differ between phones. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tinkernamedferro.wwt.App
+import io.github.tinkernamedferro.wwt.BuildConfig
 import io.github.tinkernamedferro.wwt.audio.Player
 import io.github.tinkernamedferro.wwt.record.Phase
 import io.github.tinkernamedferro.wwt.record.RecordRequest
@@ -114,6 +115,11 @@ fun RecordScreen() {
             verticalArrangement = Arrangement.spacedBy(Spacing),
         ) {
             if (idle) {
+                Text(
+                    "v${BuildConfig.VERSION_NAME} · built ${BuildConfig.BUILT_AT}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 state.saved?.let { Saved(it, word) }
                 Section {
                     Choice(Style.entries, style, { it.title }) { style = it }

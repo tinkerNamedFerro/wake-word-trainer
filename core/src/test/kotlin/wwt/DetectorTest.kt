@@ -27,6 +27,13 @@ class DetectorTest {
     }
 
     @Test
+    fun commandsSaidBackToBackAllCount() {
+        // half a second of word, a second of quiet, ten times
+        val parts = Array(10) { listOf(17 to 1f, 33 to 0f) }.flatMap { it }.toTypedArray()
+        assertEquals(10, run(Detector(0.8f), *parts).size)
+    }
+
+    @Test
     fun aScoreThatOnlyComesCloseIsANearMiss() {
         val heard = run(Detector(0.8f), 20 to 0f, 10 to 0.6f, 40 to 0f)
         assertEquals(listOf(Heard.NearMiss(0.6f)), heard.map { Heard.NearMiss(Math.round(it.score * 10) / 10f) })

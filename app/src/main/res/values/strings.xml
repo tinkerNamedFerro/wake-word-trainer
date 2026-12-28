@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Wake Word Trainer</string>
+    <!-- shown in the notification after an update; change it with every version -->
+    <string name="whats_new">Volume and playback controls, Read aloud sentences, audio import, Train, Test, Export for LibreWakeWord, and this update notice.</string>
 </resources>

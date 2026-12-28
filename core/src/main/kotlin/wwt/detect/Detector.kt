@@ -36,7 +36,8 @@ sealed interface Heard {
 class Detector(
     private val cutoff: Float,
     private val nearCutoff: Float = cutoff / 2,
-    private val refractorySteps: Int = 50,
+    // one second: long enough for one word, short enough to hear the next
+    private val refractorySteps: Int = 33,
     smoothing: Int = 5,
 ) {
     private val smoother = Smoother(smoothing)

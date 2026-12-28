@@ -22,11 +22,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tinkernamedferro.wwt.App
+import io.github.tinkernamedferro.wwt.FLASH_IN_APP
+import io.github.tinkernamedferro.wwt.R
 import io.github.tinkernamedferro.wwt.Source
+import io.github.tinkernamedferro.wwt.VERSION
 import io.github.tinkernamedferro.wwt.dsp.Loader
 import rikka.shizuku.Shizuku
 
@@ -79,12 +83,26 @@ fun SetupScreen(openDsp: () -> Unit) {
             }) { Text("App permissions") }
         }
 
+        Section("About") {
+            Text("Version $VERSION")
+            Text("Newest change: " + stringResource(R.string.whats_new))
+        }
+
         Section("This phone") {
             Text("${Build.MANUFACTURER} ${Build.MODEL} · ${Build.SOC_MODEL} · Android ${Build.VERSION.RELEASE}")
             Text("Recording, training and testing work on any phone with Android 12 or newer. The DSP does not.")
         }
 
-        DspGuide(resumed, openDsp)
+        if (FLASH_IN_APP) {
+            DspGuide(resumed, openDsp)
+        } else {
+            Section("Running a model on the DSP") {
+                Text(
+                    "Loading is done by the LibreWakeWord app. On the Train tab, export a model to Download. " +
+                        "Then in LibreWakeWord's settings tap “Add microWakeWord model” and pick its .tflite and .json together.",
+                )
+            }
+        }
     }
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tinkernamedferro.wwt.App
+import io.github.tinkernamedferro.wwt.dsp.Loader
 import io.github.tinkernamedferro.wwt.model.Model
 import io.github.tinkernamedferro.wwt.train.TrainService
 import java.io.File
@@ -128,6 +129,15 @@ fun TrainScreen() {
         for (model in models) {
             Section(model.title) {
                 ModelSummary(model, word)
+                Button(
+                    onClick = {
+                        val message = runCatching {
+                            val names = Loader.saveToDownloads(context, model, word)
+                            "Saved to Download:\n${names.joinToString("\n")}"
+                        }.getOrElse { "Export failed: ${it.message}" }
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    },
+                ) { Text("Export for LibreWakeWord") }
                 TextButton(onClick = { deleting = model }) { Text("Delete") }
             }
         }

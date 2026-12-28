@@ -1,3 +1,9 @@
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+// so a phone can be checked for which build it runs: yyMMddHH grows with every build
+val builtAt: LocalDateTime = LocalDateTime.now()
+
 plugins {
     alias(libs.plugins.android.app)
     alias(libs.plugins.kotlin.android)
@@ -12,8 +18,9 @@ android {
         applicationId = "io.github.tinkernamedferro.wwt"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = builtAt.format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
+        versionName = "0.3"
+        buildConfigField("String", "BUILT_AT", "\"${builtAt.format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm"))}\"")
     }
 
     buildTypes {

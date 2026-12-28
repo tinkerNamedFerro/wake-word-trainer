@@ -21,6 +21,9 @@ class App : Application() {
             NotificationChannel(CHANNEL_WORK, "Recording and listening", NotificationManager.IMPORTANCE_LOW),
         )
         nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ASK, "Was that you?", NotificationManager.IMPORTANCE_HIGH).apply {
                 // the phone's own sounds must not end up in the recording
                 setSound(null, null)
@@ -41,6 +44,7 @@ class App : Application() {
     companion object {
         const val CHANNEL_WORK = "work"
         const val CHANNEL_ASK = "ask"
+        const val CHANNEL_UPDATES = "updates"
 
         fun of(context: Context): App = context.applicationContext as App
     }

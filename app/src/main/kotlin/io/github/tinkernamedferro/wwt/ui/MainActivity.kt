@@ -1,5 +1,6 @@
 package io.github.tinkernamedferro.wwt.ui
 
+import android.media.AudioManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -25,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tinkernamedferro.wwt.FLASH_IN_APP
 import io.github.tinkernamedferro.wwt.listen.ListenService
 import io.github.tinkernamedferro.wwt.record.Phase
 import io.github.tinkernamedferro.wwt.record.RecordService
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // the volume buttons set playback volume even while nothing is playing
+        volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize()) { Root() }
@@ -55,8 +59,9 @@ class MainActivity : ComponentActivity() {
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         Column(Modifier.safeDrawingPadding()) {
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = Spacing) {
-                Screen.entries.forEach { s ->
+            val shown = Screen.entries.filter { FLASH_IN_APP || it != Screen.DSP }
+            ScrollableTabRow(selectedTabIndex = shown.indexOf(Screen.entries[tab]), edgePadding = Spacing) {
+                shown.forEach { s ->
                     Tab(selected = tab == s.ordinal, onClick = { tab = s.ordinal }, text = { Text(s.title) })
                 }
             }
