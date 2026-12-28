@@ -1,0 +1,49 @@
+package io.github.tinkernamedferro.wwt
+
+import android.content.Context
+import android.media.MediaRecorder
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+enum class Source(val id: Int, val title: String, val hint: String) {
+    VOICE_RECOGNITION(MediaRecorder.AudioSource.VOICE_RECOGNITION, "Voice recognition", "Recommended: tuned for speech, no gain control"),
+    UNPROCESSED(MediaRecorder.AudioSource.UNPROCESSED, "Unprocessed", "Rawest signal, quieter"),
+    DEFAULT(MediaRecorder.AudioSource.MIC, "Default mic", "Normal app audio, may be processed"),
+}
+
+/** User choices, including the parts that differ between phones. */
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private val word = MutableStateFlow(prefs.getString("wakeWord", DEFAULT_WORD) ?: DEFAULT_WORD)
+    val wakeWord: StateFlow<String> = word
+
+    fun setWakeWord(value: String) {
+        val clean = value.trim().take(30)
+        if (slug(clean).isEmpty()) return
+        prefs.edit().putString("wakeWord", clean).apply()
+        word.value = clean
+    }
+
+    var source: Source
+        get() = Source.entries.firstOrNull { it.name == prefs.getString("source", null) } ?: Source.VOICE_RECOGNITION
+        set(v) = prefs.edit().putString("source", v.name).apply()
+
+    /** Largest model the phone's DSP accepts, converted. */
+    var maxModelBytes: Int
+        get() = prefs.getInt("maxModelBytes", 116_736)
+        set(v) = prefs.edit().putInt("maxModelBytes", v).apply()
+
+    /** The app that loads models onto the DSP. */
+    var loaderPackage: String
+        get() = prefs.getString("loaderPackage", "org.librewakeword") ?: "org.librewakeword"
+        set(v) = prefs.edit().putString("loaderPackage", v.trim()).apply()
+
+    companion object {
+        const val DEFAULT_WORD = "computer"
+
+        /** Folder and file name for a wake word. */
+        fun slug(word: String): String =
+            word.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_')
+    }
+}

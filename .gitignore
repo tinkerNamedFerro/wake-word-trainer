@@ -11,3 +11,5 @@ __pycache__/
 *.wav
 *.zip
 !gradle/wrapper/gradle-wrapper.jar
+# test fixtures
+!core/src/test/resources/**
