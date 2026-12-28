@@ -291,7 +291,11 @@ private fun addAudio(context: Context, dataset: Dataset, uri: Uri, index: Int, k
     val now = System.currentTimeMillis()
     val id = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date(now)) + "-import$index"
     Wav.write(dataset.audioFile(id), audio)
-    val segments = if (kind.utterances) Segmenter.segments(audio) else emptyList()
+    val segments = when {
+        kind.words -> Segmenter.words(audio)
+        kind.utterances -> Segmenter.segments(audio)
+        else -> emptyList()
+    }
     dataset.add(
         Recording(
             id = id,

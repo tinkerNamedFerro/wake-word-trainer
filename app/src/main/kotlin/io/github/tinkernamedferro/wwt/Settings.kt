@@ -45,6 +45,11 @@ class Settings(context: Context) {
         get() = prefs.getString("loaderPackage", "org.librewakeword") ?: "org.librewakeword"
         set(v) = prefs.edit().putString("loaderPackage", v.trim()).apply()
 
+    /** Which version of the word marking the stored recordings have. */
+    var marking: Int
+        get() = prefs.getInt("marking", 1)
+        set(v) = prefs.edit().putInt("marking", v).apply()
+
     var useBackgroundPack: Boolean
         get() = prefs.getBoolean("backgroundPack", true)
         set(v) = prefs.edit().putBoolean("backgroundPack", v).apply()

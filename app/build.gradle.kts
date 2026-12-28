@@ -19,7 +19,7 @@ android {
         minSdk = 31
         targetSdk = 35
         versionCode = builtAt.format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
-        versionName = "0.4"
+        versionName = "0.6"
         buildConfigField("String", "BUILT_AT", "\"${builtAt.format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm"))}\"")
     }
 

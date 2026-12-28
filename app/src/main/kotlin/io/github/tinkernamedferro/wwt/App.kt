@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import java.io.File
+import kotlin.concurrent.thread
 import wwt.data.Dataset
 
 class App : Application() {
@@ -30,6 +31,16 @@ class App : Application() {
                 enableVibration(false)
             },
         )
+        remarkOnce()
+    }
+
+    /** After an update that marks words better, marks the existing recordings again, once. */
+    private fun remarkOnce() {
+        if (settings.marking >= MARKING) return
+        thread {
+            val words = File(getExternalFilesDir(null) ?: filesDir, "words").list().orEmpty()
+            runCatching { words.forEach { dataset(it).remark() } }.onSuccess { settings.marking = MARKING }
+        }
     }
 
     /** Recordings are kept per wake word, so switching words never mixes them. */
@@ -42,6 +53,7 @@ class App : Application() {
         File(getExternalFilesDir(null) ?: filesDir, "words/${Settings.slug(word)}")
 
     companion object {
+        private const val MARKING = 2
         const val CHANNEL_WORK = "work"
         const val CHANNEL_ASK = "ask"
         const val CHANNEL_UPDATES = "updates"

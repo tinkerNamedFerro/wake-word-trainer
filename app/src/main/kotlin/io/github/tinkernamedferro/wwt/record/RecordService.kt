@@ -177,7 +177,7 @@ class RecordService : Service() {
                     if (request.kind.utterances && sinceCount >= SAMPLE_RATE * 3) {
                         sinceCount = 0
                         wav.flush()
-                        val found = Segmenter.segments(heard.copyOf(total)).size
+                        val found = mark(request.kind, heard.copyOf(total)).size
                         state.update { it.copy(utterances = found) }
                     }
                     state.update { it.copy(elapsedMs = elapsed, levelDb = level) }
@@ -191,7 +191,7 @@ class RecordService : Service() {
             return
         }
         state.update { it.copy(phase = Phase.SAVING) }
-        val segments = if (request.kind.utterances) Segmenter.segments(heard.copyOf(total)) else emptyList()
+        val segments = if (request.kind.utterances) mark(request.kind, heard.copyOf(total)) else emptyList()
         val recording = Recording(
             id = id,
             kind = request.kind,
@@ -207,6 +207,9 @@ class RecordService : Service() {
         state.value = RecorderState(saved = recording, request = request, utterances = segments.size)
         if (request.seconds > 0) buzz()
     }
+
+    private fun mark(kind: Kind, audio: ShortArray) =
+        if (kind.words) Segmenter.words(audio) else Segmenter.segments(audio)
 
     private fun buzz() {
         getSystemService(VibratorManager::class.java).defaultVibrator
