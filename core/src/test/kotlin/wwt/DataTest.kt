@@ -1,0 +1,117 @@
+package wwt
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.sin
+import kotlin.random.Random
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import wwt.audio.SAMPLE_RATE
+import wwt.audio.Segmenter
+import wwt.audio.Wav
+import wwt.data.Dataset
+import wwt.data.Kind
+import wwt.data.Mode
+import wwt.data.Recording
+
+/** Room noise with a 0.6 s tone burst starting at each of [atMs]. */
+fun bursts(totalMs: Int, atMs: List<Int>, level: Int = 6000, noise: Int = 40, seed: Int = 1): ShortArray {
+    val rng = Random(seed)
+    val out = ShortArray(totalMs * 16) { rng.nextInt(-noise, noise + 1).toShort() }
+    for (start in atMs) {
+        for (i in 0 until 600 * 16) {
+            val at = start * 16 + i
+            if (at < out.size) out[at] = (out[at] + level * sin(2 * Math.PI * 300 * i / SAMPLE_RATE)).toInt().toShort()
+        }
+    }
+    return out
+}
+
+class DataTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    @Test
+    fun wavRoundTripAndStreamingWriter() {
+        val samples = ShortArray(5000) { (it * 13 % 4000 - 2000).toShort() }
+        val a = tmp.newFile("a.wav")
+        Wav.write(a, samples)
+        assertArrayEquals(samples, Wav.read(a))
+
+        val b = File(tmp.root, "b.wav")
+        Wav.Writer(b).use {
+            it.write(samples, 1000)
+            it.flush()
+            assertEquals(1000, Wav.read(b).size)
+            it.write(samples, 5000)
+        }
+        assertEquals(6000, Wav.read(b).size)
+    }
+
+    @Test
+    fun segmenterFindsEachUtterance() {
+        val starts = listOf(1000, 3000, 5000, 7000)
+        for (level in listOf(12000, 300)) { // close to the phone and far away
+            val found = Segmenter.segments(bursts(9000, starts, level = level, noise = 20))
+            assertEquals("level $level", starts.size, found.size)
+            found.zip(starts).forEach { (s, at) ->
+                assertTrue("start ${s.startMs} near $at", kotlin.math.abs(s.startMs - at) <= 40)
+                assertTrue("end ${s.endMs} near ${at + 600}", kotlin.math.abs(s.endMs - at - 600) <= 60)
+            }
+        }
+    }
+
+    @Test
+    fun segmenterIgnoresSteadyNoise() {
+        assertTrue(Segmenter.segments(bursts(5000, emptyList(), noise = 500)).isEmpty())
+        assertTrue(Segmenter.segments(ShortArray(16000)).isEmpty())
+        assertTrue(Segmenter.segments(ShortArray(0)).isEmpty())
+    }
+
+    private fun Dataset.addClip(id: String, kind: Kind = Kind.WAKE) {
+        Wav.write(audioFile(id), bursts(2000, listOf(500)))
+        add(Recording(id = id, kind = kind, mode = Mode.SNIPPET, durationMs = 2000))
+    }
+
+    @Test
+    fun datasetPersistsExportsAndImports() {
+        val a = Dataset(tmp.newFolder("a"))
+        a.addClip("one")
+        a.addClip("two", Kind.SPEECH)
+        a.update("two") { it.copy(kind = Kind.BACKGROUND) }
+        assertEquals(Kind.BACKGROUND, Dataset(a.dir).all().first { it.id == "two" }.kind)
+
+        val zip = ByteArrayOutputStream().also { a.export(it) }.toByteArray()
+        val b = Dataset(tmp.newFolder("b"))
+        b.addClip("one")
+        assertEquals(1, b.import(ByteArrayInputStream(zip)))
+        assertEquals(setOf("one", "two"), b.all().map { it.id }.toSet())
+        assertTrue(b.audioFile("two").exists())
+
+        a.delete("one")
+        assertFalse(a.audioFile("one").exists())
+        assertEquals(1, a.all().size)
+    }
+
+    @Test
+    fun importNeverWritesOutsideTheDataset() {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write("""{"recordings":[{"id":"../../evil","kind":"WAKE","mode":"SNIPPET"}]}""".toByteArray())
+            zip.putNextEntry(ZipEntry("audio/../../../evil.wav"))
+            zip.write(ByteArray(100))
+        }
+        val dir = tmp.newFolder("nest", "deeper", "set")
+        assertEquals(0, Dataset(dir).import(ByteArrayInputStream(bytes.toByteArray())))
+        assertFalse(tmp.root.walk().any { it.name == "evil.wav" })
+    }
+}

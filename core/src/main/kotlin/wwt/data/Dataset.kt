@@ -1,31 +1,36 @@
 package wwt.data
 
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What was said. */
 @Serializable
-enum class Kind(val positive: Boolean, val title: String) {
-    /** "Computer" with the Star Trek intonation: what must fire. */
-    TREK(true, "Computer (Star Trek)"),
+enum class Kind(val positive: Boolean, private val template: String) {
+    /** The wake word said the way it should wake the phone: what must fire. */
+    WAKE(true, "%s (command voice)"),
 
-    /** "Computer" said normally: must not fire. */
-    NORMAL(false, "computer (normal)"),
+    /** The word said casually: must not fire. */
+    NORMAL(false, "%s (normal voice)"),
 
-    /** "Computer" inside an ordinary sentence: must not fire. */
-    SENTENCE(false, "computer in a sentence"),
+    /** The word inside an ordinary sentence: must not fire. */
+    SENTENCE(false, "%s in a sentence"),
 
     /** Talking without the word. */
     SPEECH(false, "other speech"),
 
     /** Room noise, TV, music. */
-    BACKGROUND(false, "background noise"),
+    BACKGROUND(false, "background noise");
+
+    /** Has single utterances to find, as opposed to a stretch of audio. */
+    val utterances: Boolean get() = this == WAKE || this == NORMAL || this == SENTENCE
+
+    fun title(word: String): String = template.format(word)
 }
 
 @Serializable
