@@ -12,6 +12,7 @@ import wwt.model.MixedNet
 import wwt.model.Parallel
 import wwt.model.Sample
 import wwt.model.Spec
+import wwt.train.Exporter
 
 class ModelTest {
     private fun samples(n: Int, seed: Int = 3): List<Sample> {
@@ -96,6 +97,50 @@ class ModelTest {
             if ((net.scores(s.features)[0] > 0.5f) == (s.label == 1f)) right++
         }
         assertTrue("$right of 100", right >= 90)
+    }
+
+    /**
+     * LibreWakeWord's DSP conversion sums the head in 32 bits. No input, however
+     * unlikely, may overflow it, even for a head with heavily one-sided weights.
+     */
+    @Test
+    fun exportedModelsCannotOverflowTheDspConversion() {
+        val assets = File(System.getProperty("assets"))
+        val exporter = Exporter.of(
+            File(assets, "template.tflite").readBytes(),
+            File(assets, "patchmap.json").readText(),
+        )
+        val calibration = samples(8).map { it.features }
+        for ((skew, bias) in listOf(0f to -2f, -1.5f to -60f, -3f to 25f, 2f to 5f)) {
+            val net = MixedNet(4)
+            val rng = Random(11)
+            for (i in net.dense.value.indices) net.dense.value[i] = rng.nextFloat() * 2 - 1 + skew
+            net.denseBias.value[0] = bias
+            val tflite = exporter.export(net, calibration)
+            val load = exporter.headLoad(tflite)
+            assertTrue("skew $skew bias $bias: $load", load > 0 && load < 0.9)
+            assertTrue(!exporter.unsafeForDsp(tflite))
+        }
+    }
+
+    @Test
+    fun theOverflowCheckSeesAnUnsafeHead() {
+        // evidence spread over all 17 steps, nothing to set the headroom: what failed on the phone's converter
+        val spread = IntArray(17 * 64) { -20 }
+        assertTrue(Exporter.headLoad(spread, 0) > 1)
+    }
+
+    @Test
+    fun headroomChannelsStayZero() {
+        val net = MixedNet(5)
+        var seen = false
+        val last = net.blocks.last().pointwise.name
+        net.scores(samples(1)[0].features) { layer, out ->
+            if (layer != last) return@scores
+            seen = true
+            for (i in out.indices) if (i % Spec.FILTERS >= Spec.LIVE_CHANNELS) assertEquals(0f, out[i])
+        }
+        assertTrue(seen)
     }
 
     @Test

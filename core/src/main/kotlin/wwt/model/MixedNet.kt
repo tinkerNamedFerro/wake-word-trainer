@@ -26,6 +26,13 @@ object Spec {
     const val FILTERS = 64
     val KERNELS = listOf(intArrayOf(5), intArrayOf(7, 11), intArrayOf(9, 15), intArrayOf(23))
 
+    /**
+     * Channels of the last layer the head actually learns from. The rest are held
+     * at zero so the exporter can put headroom weights on them; without those,
+     * LibreWakeWord's DSP conversion overflows on confident "no" (see Exporter).
+     */
+    const val LIVE_CHANNELS = 48
+
     /** Time steps the head sees. */
     const val HEAD_STEPS = 17
 
@@ -197,11 +204,12 @@ class MixedNet private constructor() {
     internal fun normalise(block: Block, x: FloatArray, mean: FloatArray, invStd: FloatArray) {
         val g = block.gamma.value
         val b = block.beta.value
+        val live = if (block === blocks.last()) Spec.LIVE_CHANNELS else Spec.FILTERS
         var i = 0
         while (i < x.size) {
             for (o in 0 until Spec.FILTERS) {
                 val v = (x[i] - mean[o]) * invStd[o] * g[o] + b[o]
-                x[i] = if (v > 0) v else 0f
+                x[i] = if (o < live && v > 0) v else 0f
                 i++
             }
         }

@@ -118,6 +118,12 @@ class Exporter(private val template: ByteArray, private val map: PatchMap) {
                 for (i in 0 until per) w[o * per + i] = block.pointwise.value[o * per + i] * s
                 b[o] = block.beta.value[o] - block.runningMean[o] * s
             }
+            if (block === net.blocks.last()) {
+                for (o in Spec.LIVE_CHANNELS until Spec.FILTERS) {
+                    w.fill(0f, o * per, (o + 1) * per)
+                    b[o] = 0f
+                }
+            }
             out[block.pointwise.name] = Folded(w, b)
         }
         out[net.dense.name] = Folded(net.dense.value, net.denseBias.value)
@@ -172,6 +178,13 @@ class Exporter(private val template: ByteArray, private val map: PatchMap) {
             }
             // a bias must still fit in 32 bits
             for (c in 0 until channels) scale[c] = maxOf(scale[c], abs(f.bias[c]) / (inScale * 1e9f))
+            // a channel that is all zero takes an ordinary scale, not a vanishingly small one
+            val largest = scale.max()
+            for (c in 0 until channels) if (scale[c] <= 1e-9f) scale[c] = largest
+            if (layer.name == net.dense.name) {
+                head(f, inScale, bytes, buf, layer)
+                continue
+            }
             for (i in 0 until count) {
                 bytes[layer.weightOffset + i] = (f.weights[i] / scale[channel(i)]).roundToInt().coerceIn(-127, 127).toByte()
             }
@@ -183,6 +196,52 @@ class Exporter(private val template: ByteArray, private val map: PatchMap) {
             }
         }
         return bytes
+    }
+
+    /**
+     * The head, made safe for LibreWakeWord's DSP conversion. It turns the head
+     * into one int16 state per time step, scaled so the largest single step
+     * fits, and then adds the 17 states times 32767 in 32 bits. A model whose
+     * evidence is spread over many steps overflows there, and a confident "no"
+     * comes out as "yes". The weights on the always-zero channels change no
+     * output, but make one step's bound large, so the states get smaller. The
+     * learned weights use as much of the int8 range as still fits.
+     */
+    private fun head(f: Folded, inScale: Float, bytes: ByteArray, buf: ByteBuffer, layer: PatchLayer) {
+        fun live(i: Int) = i % Spec.FILTERS < Spec.LIVE_CHANNELS
+        var max = 1e-9f
+        for (i in f.weights.indices) if (live(i)) max = maxOf(max, abs(f.weights[i]))
+        // at 4 even weights that all point one way fit, so only an absurd bias can fail
+        for (range in intArrayOf(127, 96, 64, 48, 32, 24, 16, 12, 8, 6, 4)) {
+            val scale = max / range
+            val q = IntArray(f.weights.size) { i ->
+                when {
+                    live(i) -> (f.weights[i] / scale).roundToInt().coerceIn(-range, range)
+                    i < Spec.FILTERS -> 127 // the headroom weights, on the first step
+                    else -> 0
+                }
+            }
+            val biasScale = inScale * scale
+            val bias = (f.bias[0] / biasScale.toDouble()).toLong().toInt()
+            if (headLoad(q, bias) >= 0.9) continue
+            for (i in q.indices) bytes[layer.weightOffset + i] = q[i].toByte()
+            buf.putFloat(layer.weightScaleOffset, scale)
+            buf.putFloat(layer.biasScaleOffset, biasScale)
+            buf.putInt(layer.biasOffset, bias)
+            return
+        }
+        error("this model would overflow on the DSP; train it again")
+    }
+
+    /** True for a model made from this template that the DSP conversion can overflow on. */
+    fun unsafeForDsp(tflite: ByteArray): Boolean = tflite.size == map.templateBytes && headLoad(tflite) >= 1
+
+    /** [headLoad] of an exported model. */
+    fun headLoad(tflite: ByteArray): Double {
+        val layer = map.layers.single { it.kind == "dense" }
+        val buf = ByteBuffer.wrap(tflite).order(ByteOrder.LITTLE_ENDIAN)
+        val weights = IntArray(layer.shape.fold(1, Int::times)) { tflite[layer.weightOffset + it].toInt() }
+        return headLoad(weights, buf.getInt(layer.biasOffset))
     }
 
     /** [MixedNet.scores] reports one output per depthwise block, under its first branch. */
@@ -198,6 +257,37 @@ class Exporter(private val template: ByteArray, private val map: PatchMap) {
 
         fun of(template: ByteArray, patchMapJson: String): Exporter =
             Exporter(template, JSON.decodeFromString(PatchMap.serializer(), patchMapJson))
+
+        /**
+         * How much of the DSP conversion's 32-bit head sum the worst input there
+         * can be would use: 1 or more can overflow. Mirrors `emitHead` in
+         * LibreWakeWord's MicroWakeWord.kt, assuming every input to the head is at
+         * whichever extreme is worst. [weights] are int8 [time, channel].
+         */
+        fun headLoad(weights: IntArray, bias: Int): Double {
+            var largestStep = 0L
+            var up = 0L
+            var down = 0L
+            for (t in 0 until Spec.HEAD_STEPS) {
+                var positive = 0L
+                var negative = 0L
+                for (c in 0 until Spec.FILTERS) {
+                    val w = weights[t * Spec.FILTERS + c]
+                    if (w > 0) positive += w else negative -= w
+                    // the headroom channels are always zero, so they never add to the sum
+                    if (c < Spec.LIVE_CHANNELS) {
+                        if (w > 0) up += w else down -= w
+                    }
+                }
+                largestStep = maxOf(largestStep, positive, negative)
+            }
+            val bound = 255 * largestStep
+            val shrink = if (bound > 32767) 32767.0 / bound else 1.0
+            val biasStates = bias * shrink
+            val rounding = Spec.HEAD_STEPS
+            val worst = maxOf(255 * up * shrink + rounding + biasStates, 255 * down * shrink + rounding - biasStates)
+            return worst * 32767 / Int.MAX_VALUE
+        }
 
         fun sha256(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

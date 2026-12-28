@@ -132,6 +132,9 @@ fun TrainScreen() {
                 Button(
                     onClick = {
                         val message = runCatching {
+                            require(!Model.exporter(context).unsafeForDsp(model.tflite.readBytes())) {
+                                "this model was made by an older version and would false-trigger on the DSP; train again"
+                            }
                             val names = Loader.saveToDownloads(context, model, word)
                             "Saved to Download:\n${names.joinToString("\n")}"
                         }.getOrElse { "Export failed: ${it.message}" }
