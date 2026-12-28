@@ -1,0 +1,82 @@
+package wwt.audio
+
+import kotlin.math.log10
+import kotlin.math.max
+import wwt.data.Segment
+
+/**
+ * Finds the utterances in a recording by loudness against the recording's own
+ * noise floor, so it works both near the phone and across the room. It only
+ * marks boundaries: the audio is never cut.
+ */
+object Segmenter {
+    private const val FRAME = 160 // 10 ms
+    private const val FRAME_MS = 10
+
+    /** Frame levels in dBFS, with rumble below ~100 Hz removed first. */
+    fun levels(samples: ShortArray): FloatArray {
+        val out = FloatArray(samples.size / FRAME)
+        var prevIn = 0f
+        var prevOut = 0f
+        var i = 0
+        for (f in out.indices) {
+            var sum = 0.0
+            repeat(FRAME) {
+                val x = samples[i++] / 32768f
+                val y = 0.96f * (prevOut + x - prevIn)
+                prevIn = x
+                prevOut = y
+                sum += y * y
+            }
+            out[f] = (10 * log10(sum / FRAME + 1e-12)).toFloat()
+        }
+        return out
+    }
+
+    fun segments(
+        samples: ShortArray,
+        minMs: Int = 200,
+        maxGapMs: Int = 200,
+    ): List<Segment> {
+        val db = levels(samples)
+        if (db.isEmpty()) return emptyList()
+        val sorted = db.copyOf().also { it.sort() }
+        val floor = sorted[sorted.size / 10]
+        val peak = sorted[(sorted.size * 98 / 100).coerceAtMost(sorted.size - 1)]
+        if (peak - floor < 8f) return emptyList() // nothing stands out
+
+        // loud enough to start a segment, and the quieter level that keeps it going
+        val open = max(floor + 9f, floor + (peak - floor) * 0.35f)
+        val keep = max(floor + 5f, floor + (peak - floor) * 0.2f)
+
+        val runs = ArrayList<IntRange>()
+        var i = 0
+        while (i < db.size) {
+            if (db[i] < open) {
+                i++
+                continue
+            }
+            var from = i
+            while (from > 0 && db[from - 1] >= keep) from--
+            var to = i
+            while (to + 1 < db.size && db[to + 1] >= keep) to++
+            val last = runs.lastOrNull()
+            if (last != null && from - last.last - 1 <= maxGapMs / FRAME_MS) {
+                runs[runs.size - 1] = last.first..to
+            } else {
+                runs.add(from..to)
+            }
+            i = to + 1
+        }
+        return runs
+            .filter { (it.last - it.first + 1) * FRAME_MS >= minMs }
+            .map { Segment(it.first * FRAME_MS, (it.last + 1) * FRAME_MS) }
+    }
+
+    /** Peak level in dBFS. */
+    fun peakDb(samples: ShortArray, from: Int = 0, to: Int = samples.size): Float {
+        var peak = 0
+        for (i in from until to) peak = max(peak, kotlin.math.abs(samples[i].toInt()))
+        return (20 * log10(peak / 32768.0 + 1e-9)).toFloat()
+    }
+}

@@ -1,0 +1,368 @@
+{
+ "templateBytes": 62280,
+ "templateSha256": "2cb0d1e421ed9ab6fe79f899030c72829031c0881325a9369368adf7943baa84",
+ "inputScale": 0.10196078568696976,
+ "inputZero": -128,
+ "layers": [
+  {
+   "name": "conv1",
+   "kind": "conv",
+   "shape": [
+    32,
+    5,
+    1,
+    40
+   ],
+   "weightOffset": 5316,
+   "weightScaleOffset": 45392,
+   "biasOffset": 11728,
+   "biasScaleOffset": 45876,
+   "channels": 32,
+   "inGroup": "input",
+   "outGroup": "g1"
+  },
+  {
+   "name": "depthwise1",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    5,
+    1,
+    32
+   ],
+   "weightOffset": 11868,
+   "weightScaleOffset": 46344,
+   "biasOffset": 12040,
+   "biasScaleOffset": 46832,
+   "channels": 32,
+   "inGroup": "g1",
+   "outGroup": "g2"
+  },
+  {
+   "name": "conv2",
+   "kind": "conv",
+   "shape": [
+    64,
+    1,
+    1,
+    32
+   ],
+   "weightOffset": 12180,
+   "weightScaleOffset": 47612,
+   "biasOffset": 14240,
+   "biasScaleOffset": 48508,
+   "channels": 64,
+   "inGroup": "g2",
+   "outGroup": "g3"
+  },
+  {
+   "name": "depthwise2",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    7,
+    1,
+    32
+   ],
+   "weightOffset": 14508,
+   "weightScaleOffset": 49228,
+   "biasOffset": 14744,
+   "biasScaleOffset": 49720,
+   "channels": 32,
+   "inGroup": "g3",
+   "outGroup": "g4"
+  },
+  {
+   "name": "depthwise3",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    11,
+    1,
+    32
+   ],
+   "weightOffset": 14884,
+   "weightScaleOffset": 50252,
+   "biasOffset": 15248,
+   "biasScaleOffset": 50740,
+   "channels": 32,
+   "inGroup": "g3",
+   "outGroup": "g4"
+  },
+  {
+   "name": "conv3",
+   "kind": "conv",
+   "shape": [
+    64,
+    1,
+    1,
+    64
+   ],
+   "weightOffset": 15388,
+   "weightScaleOffset": 51528,
+   "biasOffset": 19496,
+   "biasScaleOffset": 52428,
+   "channels": 64,
+   "inGroup": "g4",
+   "outGroup": "g5"
+  },
+  {
+   "name": "depthwise4",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    9,
+    1,
+    32
+   ],
+   "weightOffset": 19764,
+   "weightScaleOffset": 53156,
+   "biasOffset": 20064,
+   "biasScaleOffset": 53648,
+   "channels": 32,
+   "inGroup": "g5",
+   "outGroup": "g6"
+  },
+  {
+   "name": "depthwise5",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    15,
+    1,
+    32
+   ],
+   "weightOffset": 20204,
+   "weightScaleOffset": 54180,
+   "biasOffset": 20696,
+   "biasScaleOffset": 54668,
+   "channels": 32,
+   "inGroup": "g5",
+   "outGroup": "g6"
+  },
+  {
+   "name": "conv4",
+   "kind": "conv",
+   "shape": [
+    64,
+    1,
+    1,
+    64
+   ],
+   "weightOffset": 20836,
+   "weightScaleOffset": 55456,
+   "biasOffset": 24944,
+   "biasScaleOffset": 56360,
+   "channels": 64,
+   "inGroup": "g6",
+   "outGroup": "g7"
+  },
+  {
+   "name": "depthwise6",
+   "kind": "depthwise",
+   "shape": [
+    1,
+    23,
+    1,
+    64
+   ],
+   "weightOffset": 25212,
+   "weightScaleOffset": 57388,
+   "biasOffset": 26696,
+   "biasScaleOffset": 58260,
+   "channels": 64,
+   "inGroup": "g7",
+   "outGroup": "g8"
+  },
+  {
+   "name": "conv5",
+   "kind": "conv",
+   "shape": [
+    64,
+    1,
+    1,
+    64
+   ],
+   "weightOffset": 26964,
+   "weightScaleOffset": 59176,
+   "biasOffset": 31072,
+   "biasScaleOffset": 60080,
+   "channels": 64,
+   "inGroup": "g8",
+   "outGroup": "g9"
+  },
+  {
+   "name": "dense1",
+   "kind": "dense",
+   "shape": [
+    1,
+    1088
+   ],
+   "weightOffset": 31340,
+   "weightScaleOffset": 60560,
+   "biasOffset": 32440,
+   "biasScaleOffset": 60652,
+   "channels": 1,
+   "inGroup": "g9",
+   "outGroup": "g10"
+  }
+ ],
+ "groups": [
+  {
+   "name": "g1",
+   "signed": false,
+   "scaleOffsets": [
+    42360,
+    43356,
+    43476,
+    44512
+   ],
+   "zeroOffsets": [
+    42344,
+    43344,
+    43464,
+    44496
+   ]
+  },
+  {
+   "name": "g2",
+   "signed": true,
+   "scaleOffsets": [
+    43192
+   ],
+   "zeroOffsets": [
+    43176
+   ]
+  },
+  {
+   "name": "g3",
+   "signed": false,
+   "scaleOffsets": [
+    41960,
+    42244,
+    42472,
+    42580,
+    42708,
+    42836,
+    42960,
+    44376
+   ],
+   "zeroOffsets": [
+    41944,
+    42232,
+    42456,
+    42568,
+    42696,
+    42824,
+    42944,
+    44360
+   ]
+  },
+  {
+   "name": "g4",
+   "signed": true,
+   "scaleOffsets": [
+    41684,
+    41788,
+    42076
+   ],
+   "zeroOffsets": [
+    41672,
+    41776,
+    42064
+   ]
+  },
+  {
+   "name": "g5",
+   "signed": false,
+   "scaleOffsets": [
+    40536,
+    40824,
+    40944,
+    41056,
+    41192,
+    41324,
+    41448,
+    44240
+   ],
+   "zeroOffsets": [
+    40520,
+    40808,
+    40928,
+    41040,
+    41176,
+    41312,
+    41432,
+    44224
+   ]
+  },
+  {
+   "name": "g6",
+   "signed": true,
+   "scaleOffsets": [
+    40256,
+    40364,
+    40652
+   ],
+   "zeroOffsets": [
+    40240,
+    40352,
+    40640
+   ]
+  },
+  {
+   "name": "g7",
+   "signed": false,
+   "scaleOffsets": [
+    38832,
+    39892,
+    40016,
+    44104
+   ],
+   "zeroOffsets": [
+    38816,
+    39880,
+    40000,
+    44088
+   ]
+  },
+  {
+   "name": "g8",
+   "signed": true,
+   "scaleOffsets": [
+    39724
+   ],
+   "zeroOffsets": [
+    39712
+   ]
+  },
+  {
+   "name": "g9",
+   "signed": false,
+   "scaleOffsets": [
+    38944,
+    39272,
+    39364,
+    39488,
+    43968
+   ],
+   "zeroOffsets": [
+    38928,
+    39256,
+    39352,
+    39472,
+    43952
+   ]
+  },
+  {
+   "name": "g10",
+   "signed": true,
+   "scaleOffsets": [
+    39164
+   ],
+   "zeroOffsets": [
+    39152
+   ]
+  }
+ ]
+}

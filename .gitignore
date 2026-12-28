@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+__pycache__/
+# recordings and trained models are personal data: never commit them
+/data/
+/dataset*/
+*.wav
+*.zip
+!gradle/wrapper/gradle-wrapper.jar
