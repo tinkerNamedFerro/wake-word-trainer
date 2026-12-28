@@ -13,3 +13,5 @@ __pycache__/
 !gradle/wrapper/gradle-wrapper.jar
 # test fixtures
 !core/src/test/resources/**
+# fetched by tools/fetch_backgrounds.py
+app/src/main/assets/background/
