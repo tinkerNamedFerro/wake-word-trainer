@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Wake Word Trainer</string>
     <!-- shown in the notification after an update; change it with every version -->
-    <string name="whats_new">Better word marking: words said quickly or from across the room are now counted one by one. Your existing recordings were re-marked. Train again to use them.</string>
+    <string name="whats_new">Word marking no longer counts pieces of words as words. Your recordings were re-marked. Train again to use them.</string>
 </resources>
