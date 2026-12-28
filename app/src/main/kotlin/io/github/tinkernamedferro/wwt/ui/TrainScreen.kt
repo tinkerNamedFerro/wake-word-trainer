@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ fun TrainScreen() {
     var pack by remember { mutableStateOf(app.settings.useBackgroundPack) }
     var version by remember { mutableIntStateOf(0) }
     var deleting by remember { mutableStateOf<Model?>(null) }
+    var exported by remember { mutableStateOf<List<String>?>(null) }
 
     val recordings = remember(word, version, state.finished) { app.dataset(word).all().filter { it.reviewed } }
     val models = remember(word, version, state.finished) { Model.all(context, word) }
@@ -75,6 +77,8 @@ fun TrainScreen() {
         version++
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
+
+    exported?.let { names -> Exported(names) { exported = null } }
 
     deleting?.let { model ->
         Confirm(
@@ -131,14 +135,15 @@ fun TrainScreen() {
                 ModelSummary(model, word)
                 Button(
                     onClick = {
-                        val message = runCatching {
+                        runCatching {
                             require(!Model.exporter(context).unsafeForDsp(model.tflite.readBytes())) {
                                 "this model was made by an older version and would false-trigger on the DSP; train again"
                             }
-                            val names = Loader.saveToDownloads(context, model, word)
-                            "Saved to Download:\n${names.joinToString("\n")}"
-                        }.getOrElse { "Export failed: ${it.message}" }
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            Loader.saveToDownloads(context, model, word)
+                        }.onSuccess { exported = it }
+                            .onFailure {
+                                Toast.makeText(context, "Export failed: ${it.message}", Toast.LENGTH_LONG).show()
+                            }
                     },
                 ) { Text("Export for LibreWakeWord") }
                 TextButton(onClick = { deleting = model }) { Text("Delete") }
@@ -150,6 +155,25 @@ fun TrainScreen() {
             OutlinedButton(onClick = { import.launch(arrayOf("*/*")) }) { Text("Import a model") }
         }
     }
+}
+
+/** Both file names and the steps: the loader needs the two files picked together. */
+@Composable
+private fun Exported(names: List<String>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Two files saved") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("In the folder " + names.first().substringBeforeLast('/'), style = MaterialTheme.typography.titleSmall)
+                names.forEach { Text(it.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall) }
+                Text("In LibreWakeWord: Settings, then “Add microWakeWord model”.")
+                Text("Pick both: press and hold the first file, tap the second, then tap Select or Open.")
+                Text("A single tap picks one file and the import fails.")
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+    )
 }
 
 @Composable

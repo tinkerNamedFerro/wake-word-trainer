@@ -11,7 +11,6 @@ import androidx.core.content.FileProvider
 import io.github.tinkernamedferro.wwt.App
 import io.github.tinkernamedferro.wwt.Settings
 import io.github.tinkernamedferro.wwt.model.Model
-import java.io.File
 
 /**
  * Hands a model to the app that runs it on the DSP (a LibreWakeWord fork). That
@@ -46,25 +45,46 @@ object Loader {
 
     fun restoreIntent(context: Context): Intent = Intent(RESTORE).setPackage(packageName(context))
 
-    /** Copies both files to Download/ for loading by hand; returns their names. */
+    /** Folder in Download/ that exported models go to, one folder each. */
+    const val FOLDER = "wake-models"
+
+    /**
+     * Writes the model and its json for the loader's "Add microWakeWord model".
+     * Each model has a folder of its own holding just the pair, with matching
+     * names; exporting it again replaces them. Returns the two paths.
+     */
     fun saveToDownloads(context: Context, model: Model, word: String): List<String> {
         val base = "${Settings.slug(word)}-${model.name}"
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/$base/"
         val manifest = requireNotNull(model.manifest) { "the model's json file is unreadable" }
-        val json = File(context.cacheDir, "$base.json")
-        json.writeText(manifest.copy(model = "$base.tflite").toJson())
-        return listOf(model.tflite to "$base.tflite", json to "$base.json").map { (file, name) ->
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, name)
-                put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            }
-            val resolver = context.contentResolver
-            val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)) {
-                "cannot write to Download"
-            }
-            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            name
+        val json = manifest.copy(model = "$base.tflite").toJson().toByteArray()
+        return listOf(
+            write(context, folder, "$base.tflite", "application/octet-stream", model.tflite.readBytes()),
+            // anything but the json type makes a second copy "name.json (1)", which is no .json file
+            write(context, folder, "$base.json", "application/json", json),
+        ).map { "$folder$it" }
+    }
+
+    private fun write(context: Context, folder: String, name: String, type: String, bytes: ByteArray): String {
+        val resolver = context.contentResolver
+        val downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        // only files this app wrote can be found and removed here
+        resolver.delete(
+            downloads,
+            "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} = ?",
+            arrayOf(name, folder),
+        )
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, type)
+            put(MediaStore.Downloads.RELATIVE_PATH, folder)
         }
+        val uri = requireNotNull(resolver.insert(downloads, values)) { "cannot write to Download" }
+        resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+        // if someone else's file has the name, the system picks another: report the real one
+        return resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: name
     }
 
     /** What is known about running custom models on this phone's DSP. */

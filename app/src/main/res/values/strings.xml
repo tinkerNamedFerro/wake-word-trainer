@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Wake Word Trainer</string>
     <!-- shown in the notification after an update; change it with every version -->
-    <string name="whats_new">Word marking no longer counts pieces of words as words. Your recordings were re-marked. Train again to use them.</string>
+    <string name="whats_new">Export fixed: each model goes to its own folder in Download/wake-models with a matching .tflite and .json, plus steps for picking both in LibreWakeWord.</string>
 </resources>

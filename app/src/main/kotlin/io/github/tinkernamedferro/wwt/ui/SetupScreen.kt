@@ -99,7 +99,7 @@ fun SetupScreen(openDsp: () -> Unit) {
             Section("Running a model on the DSP") {
                 Text(
                     "Loading is done by the LibreWakeWord app. On the Train tab, export a model to Download. " +
-                        "Then in LibreWakeWord's settings tap “Add microWakeWord model” and pick its .tflite and .json together.",
+                        "Then in LibreWakeWord's settings tap “Add microWakeWord model” and pick both files: press and hold the first, then tap the second.",
                 )
             }
         }
