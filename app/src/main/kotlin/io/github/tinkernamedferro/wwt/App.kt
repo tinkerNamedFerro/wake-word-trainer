@@ -48,12 +48,19 @@ class App : Application() {
     fun dataset(word: String = settings.wakeWord.value): Dataset =
         datasets.getOrPut(Settings.slug(word)) { Dataset(File(wordDir(word), "dataset")) }
 
+    /** Words to offer, the current one first: used before, or suggested. */
+    fun words(): List<String> {
+        val used = settings.usedWords() + File(getExternalFilesDir(null) ?: filesDir, "words").list().orEmpty().sorted()
+        return (listOf(settings.wakeWord.value) + used + SUGGESTED).distinctBy(Settings::slug)
+    }
+
     /** On external app storage so `adb pull` can reach it from a computer. */
     fun wordDir(word: String = settings.wakeWord.value): File =
         File(getExternalFilesDir(null) ?: filesDir, "words/${Settings.slug(word)}")
 
     companion object {
         private const val MARKING = 3
+        private val SUGGESTED = listOf("computer", "marco")
         const val CHANNEL_WORK = "work"
         const val CHANNEL_ASK = "ask"
         const val CHANNEL_UPDATES = "updates"
