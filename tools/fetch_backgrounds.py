@@ -20,9 +20,11 @@ Needs ffmpeg on PATH.
 """
 
 import argparse
+import http.client
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -49,15 +51,35 @@ Changes: {speech} seconds per speaker joined together, mu-law encoded.
 """
 
 
-def fetch(url: str, to: Path) -> None:
+def fetch(url: str, to: Path, attempts: int = 20) -> None:
+    """Download with resume: these are large files and the connection does drop."""
     if to.exists():
         return
-    print(f"downloading {url}")
+    print(f"downloading {url}", flush=True)
     part = to.with_suffix(to.suffix + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "wake-word-trainer"})
-    with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as out:
-        shutil.copyfileobj(response, out, 1 << 20)
-    part.rename(to)
+    for attempt in range(1, attempts + 1):
+        have = part.stat().st_size if part.exists() else 0
+        headers = {"User-Agent": "wake-word-trainer"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        try:
+            request = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(request, timeout=120) as response:
+                resumed = response.status == 206
+                total = response.headers.get("Content-Range", "").rpartition("/")[2]
+                length = response.headers.get("Content-Length")
+                expected = int(total) if total.isdigit() else int(length) if length else None
+                with open(part, "ab" if resumed else "wb") as out:
+                    shutil.copyfileobj(response, out, 1 << 20)
+            if expected is not None and part.stat().st_size < expected:
+                raise OSError(f"got {part.stat().st_size} of {expected} bytes")
+            part.rename(to)
+            return
+        except (OSError, http.client.HTTPException) as error:
+            if attempt == attempts:
+                raise
+            print(f"  interrupted ({type(error).__name__}), resuming", flush=True)
+            time.sleep(min(30, 2 * attempt))
 
 
 def encode(args: list, out: Path) -> None:
