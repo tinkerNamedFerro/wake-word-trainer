@@ -149,6 +149,24 @@ class DataTest {
         assertTrue("$words", words.all { it.endMs - it.startMs <= Segmenter.WORD_MAX_MS })
     }
 
+    /** A tone for each `from to to` (ms) over a quiet floor. */
+    private fun pieces(vararg at: Pair<Int, Int>): ShortArray {
+        val out = bursts(4000, emptyList(), noise = 20)
+        for ((from, to) in at) {
+            for (i in from * 16 until to * 16) out[i] = (6000 * kotlin.math.sin(2 * Math.PI * 300 * i / 16_000)).toInt().toShort()
+        }
+        return out
+    }
+
+    @Test
+    fun piecesOfAWordAreJoinedAndStrayOnesDropped() {
+        // one word whose middle dropped out, and a click on its own
+        val words = Segmenter.words(pieces(1000 to 1220, 1450 to 1750, 3000 to 3150))
+        assertEquals("$words", 1, words.size)
+        assertEquals(1000.0, words[0].startMs.toDouble(), 60.0)
+        assertEquals(1750.0, words[0].endMs.toDouble(), 60.0)
+    }
+
     @Test
     fun remarksOldRecordingsButNotHandEditedOnes() {
         val set = Dataset(tmp.newFolder("remark"))

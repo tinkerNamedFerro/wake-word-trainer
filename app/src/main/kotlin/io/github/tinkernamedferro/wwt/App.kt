@@ -53,7 +53,7 @@ class App : Application() {
         File(getExternalFilesDir(null) ?: filesDir, "words/${Settings.slug(word)}")
 
     companion object {
-        private const val MARKING = 2
+        private const val MARKING = 3
         const val CHANNEL_WORK = "work"
         const val CHANNEL_ASK = "ask"
         const val CHANNEL_UPDATES = "updates"
