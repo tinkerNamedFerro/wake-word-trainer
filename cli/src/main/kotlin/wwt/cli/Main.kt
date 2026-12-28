@@ -21,11 +21,14 @@ private const val USAGE = """
 usage:
   wwt train  --data <export.zip|folder> --out <dir> [--word computer] [--steps 6000]
              [--negatives <audio dir>]... [--max-negative-minutes 120] [--assets <dir>]
+             [--feature-negatives <file>]... [--fooled-by <file>]...
   wwt scores --model <weights.wwm> --wav <file>      probabilities, one per 30 ms
 
 The default background pack (tools/fetch_backgrounds.py) is used when present.
 --negatives takes any folder of audio (audiobooks, podcasts, TV) as extra
-"not the command" sound; ffmpeg decodes it. It must not contain the wake command.
+"not the command" sound; ffmpeg decodes it. --feature-negatives takes the same as
+saved features (little-endian uint16, 40 a frame), for many hours of it, and
+--fooled-by takes features that set off an earlier model, to be seen more often. It must not contain the wake command.
 """
 
 private val AUDIO = setOf("wav", "mp3", "m4a", "m4b", "flac", "ogg", "opus", "aac")
@@ -48,6 +51,8 @@ fun main(args: Array<String>) {
             steps = one("steps")?.toInt() ?: 6000,
             negatives = options["negatives"].orEmpty().map(::File),
             maxNegativeMinutes = one("max-negative-minutes")?.toInt() ?: 120,
+            featureNegatives = options["feature-negatives"].orEmpty().map(::File),
+            fooledBy = options["fooled-by"].orEmpty().map(::File),
             assets = File(one("assets") ?: "app/src/main/assets"),
         )
         "scores" -> {
@@ -73,6 +78,8 @@ private fun train(
     steps: Int,
     negatives: List<File>,
     maxNegativeMinutes: Int,
+    featureNegatives: List<File>,
+    fooledBy: List<File>,
     assets: File,
 ) {
     val template = File(assets, "template.tflite")
@@ -102,6 +109,8 @@ private fun train(
                 augment = AugmentOptions(positiveCopies = 40, maxPositives = 20_000),
             ),
             extra = extra,
+            extraFeatures = featureNegatives.map(Features::read),
+            hardFeatures = fooledBy.map(Features::read),
         ) {
             val line = "%s %3.0f%%%s".format(it.stage, it.fraction * 100, it.loss?.let { l -> "  loss %.4f".format(l) } ?: "")
             if (it.stage != last || (it.fraction * 100).toInt() % 5 == 0) println(line)

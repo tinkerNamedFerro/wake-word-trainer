@@ -54,4 +54,26 @@ class ImportTest {
         // a cough is not a line
         assertEquals(0, feed(2, -20f) + feed(20, -65f))
     }
+
+    @Test
+    fun readsSavedFeaturesAndPrefersWhatFooledItBefore() {
+        val frames = 300
+        val file = java.io.File.createTempFile("features", ".u16").apply { deleteOnExit() }
+        val bytes = java.nio.ByteBuffer.allocate(frames * 80).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        repeat(frames * 40) { bytes.putShort((it % 700).toShort()) }
+        file.writeBytes(bytes.array())
+        val read = wwt.train.Features.read(file)
+        assertEquals(frames, read.frames)
+        assertEquals(699, read.data[699].toInt())
+
+        val fooled = wwt.train.Features(ShortArray(frames * 40) { 1000 })
+        val word = wwt.train.Utterance(ShortArray(32_000) { (it % 50 * 100).toShort() }, wwt.data.Segment(500, 1100), wwt.data.Kind.WAKE, "w")
+        val split = wwt.train.Split(listOf(word), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val corpus = wwt.train.Corpus(split, wwt.train.AugmentOptions(positiveCopies = 5), listOf(read), listOf(fooled))
+        val batch = corpus.batch(64, kotlin.random.Random(1))
+        assertEquals(64, batch.size)
+        assertEquals(16, batch.count { it.label == 1f })
+        // a quarter words, half of the rest near misses, and half of what is left from what fooled it
+        assertEquals(12, batch.count { s -> s.label == 0f && s.features.all { it == s.features[0] } })
+    }
 }

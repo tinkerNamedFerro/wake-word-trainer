@@ -58,6 +58,8 @@ object Trainer {
         exporter: Exporter,
         options: TrainOptions = TrainOptions(),
         extra: List<Stretch> = emptyList(),
+        extraFeatures: List<Features> = emptyList(),
+        hardFeatures: List<Features> = emptyList(),
         cancelled: () -> Boolean = { false },
         progress: (TrainProgress) -> Unit = {},
     ): TrainSummary {
@@ -73,7 +75,7 @@ object Trainer {
             if (cancelled()) throw InterruptedException("training cancelled")
         }
 
-        val corpus = Corpus(split, options.augment) {
+        val corpus = Corpus(split, options.augment, extraFeatures, hardFeatures) {
             checkCancelled()
             progress(TrainProgress("Preparing audio", it))
         }
