@@ -39,6 +39,16 @@ class Settings(context: Context) {
         get() = prefs.getString("loaderPackage", "org.librewakeword") ?: "org.librewakeword"
         set(v) = prefs.edit().putString("loaderPackage", v.trim()).apply()
 
+    var useBackgroundPack: Boolean
+        get() = prefs.getBoolean("backgroundPack", true)
+        set(v) = prefs.edit().putBoolean("backgroundPack", v).apply()
+
+    /** Folder name of the model last handed to the DSP loader, for this word. */
+    fun loadedModel(word: String): String? = prefs.getString("loaded:${slug(word)}", null)
+
+    fun setLoadedModel(word: String, name: String?) =
+        prefs.edit().putString("loaded:${slug(word)}", name).apply()
+
     companion object {
         const val DEFAULT_WORD = "computer"
 

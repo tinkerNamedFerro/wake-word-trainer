@@ -12,7 +12,7 @@ object BackgroundPack {
     fun stretch(name: String, bytes: ByteArray): Stretch? {
         if (!name.endsWith(".ulaw")) return null
         val kind = if (name.startsWith("noise_")) Kind.BACKGROUND else Kind.SPEECH
-        return Stretch(MuLaw.decode(bytes), kind, name)
+        return Stretch(MuLaw.decode(bytes), kind, name, copies = 1)
     }
 
     fun load(dir: File): List<Stretch> =

@@ -7,6 +7,7 @@ import wwt.audio.SAMPLE_RATE
 import wwt.data.Dataset
 import wwt.data.Kind
 import wwt.model.MixedNet
+import wwt.model.Spec
 import wwt.train.AugmentOptions
 import wwt.train.BackgroundPack
 
@@ -52,7 +53,9 @@ fun main(args: Array<String>) {
         "scores" -> {
             val net = MixedNet.load(File(need("model")))
             val audio = wwt.audio.Wav.read(File(need("wav")))
-            println(net.scores(Features.of(audio).all()).joinToString("\n"))
+            val skip = one("skip-frames")?.toInt() ?: 0
+            val features = Features.of(audio).all()
+            println(net.scores(features.copyOfRange(skip * Spec.FEATURES, features.size)).joinToString("\n"))
         }
         else -> fail("unknown command")
     }

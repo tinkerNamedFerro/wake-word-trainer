@@ -16,6 +16,7 @@ import android.os.VibratorManager
 import io.github.tinkernamedferro.wwt.App
 import io.github.tinkernamedferro.wwt.R
 import io.github.tinkernamedferro.wwt.audio.Mic
+import io.github.tinkernamedferro.wwt.audio.Player
 import io.github.tinkernamedferro.wwt.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +97,7 @@ class RecordService : Service() {
             stopAfterPause = intent.getBooleanExtra("stopAfterPause", false),
         )
         startForeground(NOTIFICATION, notification("Recording"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        Player.stop()
         stopRequested = false
         cancelled = false
         state.value = RecorderState(Phase.COUNTDOWN, request, request.delaySeconds)

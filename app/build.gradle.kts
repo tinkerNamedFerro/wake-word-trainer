@@ -48,4 +48,8 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.litert)
+    // only to show whether Shizuku is running; this app never asks to use it
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 }

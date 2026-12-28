@@ -51,7 +51,13 @@ class Window(val features: Features, val start: Int, val label: Float, val weigh
 class Utterance(val audio: ShortArray, val segment: Segment, val kind: Kind, val source: String)
 
 /** A stretch without the wake command. */
-class Stretch(val audio: ShortArray, val kind: Kind, val source: String)
+class Stretch(
+    val audio: ShortArray,
+    val kind: Kind,
+    val source: String,
+    /** Level-changed versions to learn from; null uses the default for recordings. */
+    val copies: Int? = null,
+)
 
 /** Recordings split into what is learned from and what only judges the result. */
 class Split(
@@ -172,7 +178,7 @@ class Corpus(split: Split, private val options: AugmentOptions, progress: (Float
             tick()
         }
         for (s in split.stretches) {
-            repeat(options.stretchCopies) { copy ->
+            repeat(s.copies ?: options.stretchCopies) { copy ->
                 var audio = if (copy == 0) s.audio else augment(s.audio, 0, s.audio.size)
                 // pad short recordings so at least a few windows fit
                 val needed = WINDOW_SAMPLES + SAMPLE_RATE

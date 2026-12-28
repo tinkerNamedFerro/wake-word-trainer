@@ -20,6 +20,13 @@ class App : Application() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_WORK, "Recording and listening", NotificationManager.IMPORTANCE_LOW),
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ASK, "Was that you?", NotificationManager.IMPORTANCE_HIGH).apply {
+                // the phone's own sounds must not end up in the recording
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
     }
 
     /** Recordings are kept per wake word, so switching words never mixes them. */
@@ -33,6 +40,7 @@ class App : Application() {
 
     companion object {
         const val CHANNEL_WORK = "work"
+        const val CHANNEL_ASK = "ask"
 
         fun of(context: Context): App = context.applicationContext as App
     }

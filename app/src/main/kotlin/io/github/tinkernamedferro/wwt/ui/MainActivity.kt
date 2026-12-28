@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -24,10 +25,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tinkernamedferro.wwt.listen.ListenService
 import io.github.tinkernamedferro.wwt.record.Phase
 import io.github.tinkernamedferro.wwt.record.RecordService
 
-private enum class Screen(val title: String) { RECORD("Record"), DATA("Data"), SETUP("Setup") }
+private enum class Screen(val title: String) {
+    RECORD("Record"), DATA("Data"), TRAIN("Train"), TEST("Test"), DSP("Flash to DSP"), SETUP("Setup")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +48,8 @@ class MainActivity : ComponentActivity() {
     private fun Root() {
         var tab by rememberSaveable { mutableIntStateOf(0) }
         val recorder by RecordService.recorder.collectAsStateWithLifecycle()
-        val busy = recorder.phase != Phase.IDLE
+        val listener by ListenService.listener.collectAsStateWithLifecycle()
+        val busy = recorder.phase != Phase.IDLE || listener.listening
         LaunchedEffect(busy) {
             if (busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -55,11 +60,17 @@ class MainActivity : ComponentActivity() {
                     Tab(selected = tab == s.ordinal, onClick = { tab = s.ordinal }, text = { Text(s.title) })
                 }
             }
-            when (Screen.entries[tab]) {
-                Screen.RECORD -> RecordScreen()
-                Screen.DATA -> DataScreen()
-                Screen.SETUP -> SetupScreen()
+            Box(Modifier.weight(1f)) {
+                when (Screen.entries[tab]) {
+                    Screen.RECORD -> RecordScreen()
+                    Screen.DATA -> DataScreen()
+                    Screen.TRAIN -> TrainScreen()
+                    Screen.TEST -> TestScreen()
+                    Screen.DSP -> DspScreen()
+                    Screen.SETUP -> SetupScreen(openDsp = { tab = Screen.DSP.ordinal })
+                }
             }
+            PlayerBar()
         }
     }
 }
