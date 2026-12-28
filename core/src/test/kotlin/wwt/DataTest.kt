@@ -1,5 +1,6 @@
 package wwt
 
+import wwt.data.Segment
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -128,6 +129,42 @@ class DataTest {
         assertEquals(1, by.getValue("a").segments.size)
         assertEquals(Kind.SPEECH, by.getValue("b").kind)
         assertFalse(by.getValue("c").reviewed)
+    }
+
+    /** Words with the room still sounding between them, as from across it. */
+    private fun echoing(): ShortArray {
+        val words = bursts(5000, listOf(1000, 2100, 3200), level = 8000, noise = 20)
+        val room = java.util.Random(3)
+        for (i in 16 * 1000 until 16 * 3800) {
+            words[i] = (words[i] + room.nextGaussian() * 900).toInt().coerceIn(-32768, 32767).toShort()
+        }
+        return words
+    }
+
+    @Test
+    fun splitsWordsThatRunTogether() {
+        assertEquals(1, Segmenter.segments(echoing()).size)
+        val words = Segmenter.words(echoing())
+        assertEquals("$words", 3, words.size)
+        assertTrue("$words", words.all { it.endMs - it.startMs <= Segmenter.WORD_MAX_MS })
+    }
+
+    @Test
+    fun remarksOldRecordingsButNotHandEditedOnes() {
+        val set = Dataset(tmp.newFolder("remark"))
+        fun add(id: String, segments: List<Segment>, mode: Mode = Mode.SPAM) {
+            Wav.write(set.audioFile(id), echoing())
+            set.add(Recording(id = id, kind = Kind.WAKE, mode = mode, durationMs = 5000, createdAt = 1, segments = segments))
+        }
+        add("old", listOf(Segment(1000, 3800)))
+        add("edited", listOf(Segment(1000, 3800, rejected = true)))
+        add("single", listOf(Segment(1000, 3800)), Mode.SNIPPET)
+        assertEquals(1, set.remark())
+        val by = set.all().associateBy { it.id }
+        assertEquals(3, by.getValue("old").segments.size)
+        assertEquals(1, by.getValue("edited").segments.size)
+        assertEquals(1, by.getValue("single").segments.size)
+        assertEquals(0, set.remark())
     }
 
     @Test

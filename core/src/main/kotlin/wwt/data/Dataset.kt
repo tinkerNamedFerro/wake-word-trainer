@@ -33,6 +33,9 @@ enum class Kind(val positive: Boolean, private val template: String) {
     /** Has single utterances to find, as opposed to a stretch of audio. */
     val utterances: Boolean get() = this == WAKE || this == NORMAL || this == SENTENCE
 
+    /** Recordings of the word on its own, where each segment is one saying of it. */
+    val words: Boolean get() = this == WAKE || this == NORMAL
+
     fun title(word: String): String = template.format(word)
 }
 
@@ -126,6 +129,25 @@ class Dataset(val dir: File) {
 
     fun audioFile(id: String): File = File(dir, "audio/$id.wav")
 
+    /**
+     * Finds the words again in repeat and imported recordings, for when the
+     * marking has improved. Recordings with anything ignored by hand are left
+     * alone. Returns the number changed.
+     */
+    fun remark(): Int {
+        var changed = 0
+        for (r in all()) {
+            val repeated = r.mode == Mode.SPAM || r.mode == Mode.IMPORT
+            if (!r.kind.words || !repeated || r.segments.any { it.rejected } || !audio(r).exists()) continue
+            val found = Segmenter.words(Wav.read(audio(r)))
+            if (found != r.segments) {
+                update(r.id) { it.copy(segments = found) }
+                changed++
+            }
+        }
+        return changed
+    }
+
     @Synchronized
     fun add(r: Recording) = save(all().filter { it.id != r.id } + r)
 
@@ -211,7 +233,7 @@ class Dataset(val dir: File) {
         if (!SAFE_ID.matches(clip.id) || !wav.exists()) return null
         val audio = Wav.read(wav)
         // the trigger is at the end of the clip, so the word is the last thing said
-        val spoken = Segmenter.segments(audio).lastOrNull()
+        val spoken = Segmenter.words(audio).lastOrNull()
         val wake = clip.label == "wake"
         return Recording(
             id = clip.id,

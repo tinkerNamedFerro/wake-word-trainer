@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.random.Random
 import wwt.audio.SAMPLE_RATE
+import wwt.audio.Segmenter
 import wwt.audio.Wav
 import wwt.data.Dataset
 import wwt.data.Kind
@@ -164,8 +165,9 @@ class Corpus(split: Split, private val options: AugmentOptions, progress: (Float
             repeat(copies) { copy ->
                 positives.add(cut(u, endAfterMs = rng.nextInt(150, 450), augment = copy > 0, label = 1f))
                 // the model must wait for the whole word: a window ending half way is not a command
-                if (copy % 5 == 0) {
-                    val length = u.segment.endMs - u.segment.startMs
+                // (not for an over-long segment, whose first half may hold the whole word)
+                val length = u.segment.endMs - u.segment.startMs
+                if (copy % 5 == 0 && length <= Segmenter.WORD_MAX_MS) {
                     hardNegatives.add(cut(u, endAfterMs = -length / 2, augment = true, label = 0f))
                 }
             }

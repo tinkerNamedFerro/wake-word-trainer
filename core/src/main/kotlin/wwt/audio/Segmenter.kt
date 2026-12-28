@@ -33,10 +33,20 @@ object Segmenter {
         return out
     }
 
+    /** Longest a single wake word is taken to last. */
+    const val WORD_MAX_MS = 1200
+
+    /**
+     * Single words. Said quickly, or echoing across a room, several can stay
+     * above the noise as one long stretch; those are split where they are quietest.
+     */
+    fun words(samples: ShortArray): List<Segment> = segments(samples, maxMs = WORD_MAX_MS)
+
     fun segments(
         samples: ShortArray,
         minMs: Int = 200,
         maxGapMs: Int = 200,
+        maxMs: Int = Int.MAX_VALUE,
     ): List<Segment> {
         val db = levels(samples)
         if (db.isEmpty()) return emptyList()
@@ -68,7 +78,30 @@ object Segmenter {
             }
             i = to + 1
         }
-        return runs
+        val parts = ArrayList<IntRange>()
+        fun split(run: IntRange) {
+            // leave at least 0.4 s on each side of a cut
+            val from = run.first + 40
+            val to = run.last - 40
+            if ((run.last - run.first + 1) * FRAME_MS <= maxMs || from >= to) {
+                parts.add(run)
+                return
+            }
+            var quietest = from
+            var lowest = Float.MAX_VALUE
+            for (at in from..to) {
+                var sum = 0f
+                for (k in -3..3) sum += db[at + k]
+                if (sum < lowest) {
+                    lowest = sum
+                    quietest = at
+                }
+            }
+            split(run.first until quietest)
+            split(quietest + 1..run.last)
+        }
+        runs.forEach(::split)
+        return parts
             .filter { (it.last - it.first + 1) * FRAME_MS >= minMs }
             .map { Segment(it.first * FRAME_MS, (it.last + 1) * FRAME_MS) }
     }

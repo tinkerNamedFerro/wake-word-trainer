@@ -53,7 +53,7 @@ object Clips {
             durationMs = audio.size / (SAMPLE_RATE / 1000),
             createdAt = now,
             // the word is the last thing said before the trigger
-            segments = listOfNotNull(Segmenter.segments(audio).lastOrNull()),
+            segments = listOfNotNull(Segmenter.words(audio).lastOrNull()),
             trigger = trigger,
             reviewed = reviewed,
             score = score,
