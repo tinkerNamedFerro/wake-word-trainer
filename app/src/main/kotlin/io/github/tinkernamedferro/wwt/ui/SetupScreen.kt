@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +32,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tinkernamedferro.wwt.App
 import io.github.tinkernamedferro.wwt.FLASH_IN_APP
+import io.github.tinkernamedferro.wwt.OpenAppActivity
 import io.github.tinkernamedferro.wwt.R
 import io.github.tinkernamedferro.wwt.Source
 import io.github.tinkernamedferro.wwt.VERSION
@@ -83,6 +88,8 @@ fun SetupScreen(openDsp: () -> Unit) {
             }) { Text("App permissions") }
         }
 
+        OpenApp(resumed)
+
         Section("About") {
             Text("Version $VERSION")
             Text("Newest change: " + stringResource(R.string.whats_new))
@@ -103,6 +110,55 @@ fun SetupScreen(openDsp: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** Which app a detection opens, for wake word apps that cannot pick it themselves. */
+@Composable
+private fun OpenApp(resumed: Int) {
+    val context = LocalContext.current
+    val app = App.of(context)
+    var chosen by remember(resumed) { mutableStateOf(OpenAppActivity.chosen(context)) }
+    var picking by remember { mutableStateOf(false) }
+    val pm = context.packageManager
+    fun label(name: String) = runCatching {
+        pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString()
+    }.getOrDefault(name)
+
+    Section("When the wake word is heard") {
+        Text("Opens: " + (chosen?.let(::label) ?: "nothing chosen"))
+        OutlinedButton(onClick = { picking = true }) { Text("Choose an app") }
+        Text(
+            "In LibreWakeWord: Integrations, then under “Open an app” pick “Duet / app chosen in Wake Word Trainer”.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+
+    if (picking) {
+        val apps = remember {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.packageName }
+                .distinct()
+                .filter { it != context.packageName }
+                .map { it to label(it) }
+                .sortedBy { it.second.lowercase() }
+        }
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Open which app?") },
+            text = {
+                LazyColumn {
+                    items(apps) { (name, title) ->
+                        TextButton(onClick = {
+                            app.settings.openPackage = name
+                            chosen = name
+                            picking = false
+                        }, modifier = Modifier.fillMaxWidth()) { Text(title) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        )
     }
 }
 

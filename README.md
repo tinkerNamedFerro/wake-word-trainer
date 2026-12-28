@@ -25,6 +25,8 @@ Android 13 or newer on a Google Pixel, with [Shizuku](https://shizuku.rikka.app/
 [LibreWakeWord](https://github.com/w1b/LibreWakeWord). In LibreWakeWord's settings choose
 *Add microWakeWord model*, pick both exported files (press and hold the first, tap the second),
 then arm it.
+To choose what a detection opens, pick *Duet / app chosen in Wake Word Trainer* under
+LibreWakeWord's *Open an app* and set the app on the trainer's Setup tab.
 Nothing is flashed; a reboot returns the phone to stock. LibreWakeWord's author ran custom
 models on a Pixel 8a; other devices are unverified.
 

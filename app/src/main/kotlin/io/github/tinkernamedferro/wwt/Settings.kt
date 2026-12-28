@@ -50,6 +50,11 @@ class Settings(context: Context) {
         get() = prefs.getInt("marking", 1)
         set(v) = prefs.edit().putInt("marking", v).apply()
 
+    /** The app a detection opens through [OpenAppActivity]; null for the default. */
+    var openPackage: String?
+        get() = prefs.getString("openPackage", null)
+        set(v) = prefs.edit().putString("openPackage", v).apply()
+
     var useBackgroundPack: Boolean
         get() = prefs.getBoolean("backgroundPack", true)
         set(v) = prefs.edit().putBoolean("backgroundPack", v).apply()
