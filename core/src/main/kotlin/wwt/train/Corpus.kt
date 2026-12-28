@@ -33,6 +33,27 @@ class Features(val data: ShortArray) {
     fun all(): FloatArray = FloatArray(data.size) { (data[it].toInt() and 0xFFFF) * MicroFrontend.FLOAT_SCALE }
 
     companion object {
+        /** Frames saved as little-endian uint16, 40 to a frame. */
+        fun read(file: java.io.File): Features {
+            val values = (file.length() / 2).toInt()
+            require(values >= Spec.WINDOW_FRAMES * Spec.FEATURES && values % Spec.FEATURES == 0) {
+                "${file.name} is not a feature file"
+            }
+            val out = ShortArray(values)
+            java.io.RandomAccessFile(file, "r").use { f ->
+                val part = 1 shl 29 // bytes; one mapping may not pass 2 GB
+                var at = 0L
+                while (at < file.length()) {
+                    val n = minOf(part.toLong(), file.length() - at)
+                    f.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, at, n)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                        .get(out, (at / 2).toInt(), (n / 2).toInt())
+                    at += n
+                }
+            }
+            return Features(out)
+        }
+
         fun of(audio: ShortArray, frontend: MicroFrontend = MicroFrontend()): Features {
             val frames = if (audio.size < MicroFrontend.WINDOW) 0 else (audio.size - MicroFrontend.WINDOW) / MicroFrontend.STEP + 1
             val out = ShortArray(frames * Spec.FEATURES)
@@ -137,7 +158,15 @@ class AugmentOptions(
 )
 
 /** Training windows built from a [Split]. */
-class Corpus(split: Split, private val options: AugmentOptions, progress: (Float) -> Unit = {}) {
+class Corpus(
+    split: Split,
+    private val options: AugmentOptions,
+    /** More long negative audio, already as features. */
+    more: List<Features> = emptyList(),
+    /** Audio known to fool earlier models: half of the long negatives in a batch come from here. */
+    private val hardStretches: List<Features> = emptyList(),
+    progress: (Float) -> Unit = {},
+) {
     val positives = ArrayList<Window>()
 
     /** The word said the wrong way, and windows that end before the command is complete. */
@@ -152,6 +181,7 @@ class Corpus(split: Split, private val options: AugmentOptions, progress: (Float
         split.stretches.filter { it.kind == Kind.BACKGROUND && it.audio.size > SAMPLE_RATE }.map { it.audio }
 
     init {
+        stretches.addAll(more)
         val total = split.positives.size + split.hardNegatives.size + split.stretches.size
         var done = 0
         fun tick() = progress(++done / total.coerceAtLeast(1).toFloat())
@@ -296,18 +326,23 @@ class Corpus(split: Split, private val options: AugmentOptions, progress: (Float
         if (hardNegatives.isNotEmpty()) {
             repeat(hardShare) { out.add(hardNegatives[rng.nextInt(hardNegatives.size)].sample()) }
         }
-        val lengths = stretches.map { it.frames - Spec.WINDOW_FRAMES + 1 }
-        val all = lengths.sum()
+        val fooled = if (hardStretches.isEmpty()) 0 else (size - out.size) / 2
+        repeat(fooled) { out.add(randomWindow(hardStretches, rng)) }
         while (out.size < size) {
             if (stretches.isEmpty()) {
                 out.add(hardNegatives[rng.nextInt(hardNegatives.size)].sample())
-                continue
+            } else {
+                out.add(randomWindow(stretches, rng))
             }
-            var at = rng.nextInt(all)
-            var s = 0
-            while (at >= lengths[s]) at -= lengths[s++]
-            out.add(Window(stretches[s], at, 0f).sample())
         }
         return out
+    }
+
+    private fun randomWindow(from: List<Features>, rng: Random): Sample {
+        val lengths = from.map { it.frames - Spec.WINDOW_FRAMES + 1 }
+        var at = rng.nextInt(lengths.sum())
+        var s = 0
+        while (at >= lengths[s]) at -= lengths[s++]
+        return Window(from[s], at, 0f).sample()
     }
 }
